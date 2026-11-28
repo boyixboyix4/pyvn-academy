@@ -1,26 +1,86 @@
 import { useEffect, useRef } from 'react';
 import { basicSetup, EditorView } from 'codemirror';
-import { EditorState, Prec } from '@codemirror/state';
+import { Compartment, EditorState, Prec, type Extension } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 import { indentWithTab } from '@codemirror/commands';
 import { python } from '@codemirror/lang-python';
 import { oneDark } from '@codemirror/theme-one-dark';
+import type { ThemeMode } from '../hooks/useTheme';
 
 export interface CodeEditorProps {
   value: string;
   onChange: (value: string) => void;
   onRunShortcut?: () => void;
   readOnly?: boolean;
+  theme?: ThemeMode;
 }
+
+const colabDarkExtension: Extension = [
+  oneDark,
+  EditorView.theme(
+    {
+      '&': {
+        backgroundColor: '#1E1E1E',
+        color: '#E8EAED',
+      },
+      '.cm-gutters': {
+        backgroundColor: '#1E1E1E',
+        color: '#6E747B',
+        borderRight: '1px solid rgba(255, 255, 255, 0.08)',
+      },
+      '.cm-activeLine': {
+        backgroundColor: 'rgba(255, 255, 255, 0.04)',
+      },
+      '.cm-activeLineGutter': {
+        backgroundColor: 'rgba(255, 255, 255, 0.06)',
+        color: '#E8EAED',
+      },
+    },
+    { dark: true },
+  ),
+];
+
+const colabLightExtension: Extension = EditorView.theme(
+  {
+    '&': {
+      backgroundColor: '#F7F8FA',
+      color: '#202124',
+    },
+    '.cm-content': {
+      caretColor: '#1A73E8',
+    },
+    '.cm-cursor, .cm-dropCursor': {
+      borderLeftColor: '#1A73E8',
+    },
+    '.cm-gutters': {
+      backgroundColor: '#F1F3F4',
+      color: '#80868B',
+      borderRight: '1px solid #DADCE0',
+    },
+    '.cm-activeLine': {
+      backgroundColor: 'rgba(26, 115, 232, 0.06)',
+    },
+    '.cm-activeLineGutter': {
+      backgroundColor: '#E8EAED',
+      color: '#202124',
+    },
+    '&.cm-focused .cm-selectionBackground, ::selection': {
+      backgroundColor: 'rgba(26, 115, 232, 0.20)',
+    },
+  },
+  { dark: false },
+);
 
 export function CodeEditor({
   value,
   onChange,
   onRunShortcut,
   readOnly = false,
+  theme = 'dark',
 }: CodeEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
+  const themeCompartmentRef = useRef<Compartment>(new Compartment());
   const onChangeRef = useRef(onChange);
   const onRunShortcutRef = useRef(onRunShortcut);
 
@@ -31,12 +91,17 @@ export function CodeEditor({
     const container = containerRef.current;
     if (!container) return;
 
+    const themeCompartment = themeCompartmentRef.current;
+
     const state = EditorState.create({
       doc: value,
       extensions: [
         basicSetup,
         python(),
-        oneDark,
+        EditorView.lineWrapping,
+        themeCompartment.of(
+          theme === 'light' ? colabLightExtension : colabDarkExtension,
+        ),
         Prec.highest(
           keymap.of([
             {
@@ -59,12 +124,13 @@ export function CodeEditor({
         EditorView.theme({
           '&': {
             height: '100%',
-            fontSize: '14px',
+            fontSize: '13.5px',
           },
           '.cm-scroller': {
             overflow: 'auto',
+            lineHeight: '1.6',
             fontFamily:
-              'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+              '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
           },
         }),
         EditorView.updateListener.of((update) => {
@@ -85,9 +151,19 @@ export function CodeEditor({
       view.destroy();
       viewRef.current = null;
     };
-    // Intentionally initialize CodeMirror once; external value changes sync below.
+    // Intentionally initialize CodeMirror once per readOnly; external value and theme sync below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readOnly]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: themeCompartmentRef.current.reconfigure(
+        theme === 'light' ? colabLightExtension : colabDarkExtension,
+      ),
+    });
+  }, [theme]);
 
   useEffect(() => {
     const view = viewRef.current;
@@ -104,7 +180,7 @@ export function CodeEditor({
     <div
       ref={containerRef}
       data-testid="code-editor"
-      className="h-full min-h-[260px] w-full overflow-hidden rounded-b-xl bg-[#282c34] sm:min-h-[340px]"
+      className="h-full min-h-[250px] w-full overflow-hidden bg-[var(--bg-code)] sm:min-h-[320px]"
     />
   );
 }

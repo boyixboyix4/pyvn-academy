@@ -150,16 +150,16 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
       aria-label="Trang Tổng quan tiến độ học tập"
     >
       {/* Hero Summary Card */}
-      <div className="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/30 p-4 sm:p-6">
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="space-y-1">
-            <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
+            <span className="inline-flex items-center rounded-full bg-[var(--accent-colab-soft)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-colab)]">
               Tổng quan tiến độ PyVN Academy
             </span>
-            <h2 className="text-xl font-bold text-white sm:text-2xl">
+            <h2 className="text-xl font-bold text-[var(--text-primary)] sm:text-2xl">
               Lộ trình 10 Học phần Lõi &amp; 21 Dự án Thực chiến
             </h2>
-            <p className="text-xs text-slate-400 sm:text-sm">
+            <p className="text-xs text-[var(--text-secondary)] sm:text-sm">
               Tiến độ và mã nguồn của bạn được lưu tự động ngay trên trình duyệt
               (localStorage + IndexedDB).
             </p>
@@ -169,7 +169,7 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
             type="button"
             data-testid="export-projects-zip-btn"
             onClick={handleExportZip}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-500 active:scale-[0.99]"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-success-solid)] px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
           >
             <span>Xuất toàn bộ mã dự án (.zip)</span>
           </button>
@@ -179,7 +179,7 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
           <div
             data-testid="export-zip-notice"
             role="status"
-            className="mt-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200"
+            className="mt-4 rounded-lg border border-[var(--accent-success)]/45 bg-[var(--accent-success-soft)] px-3 py-2 text-xs text-[var(--text-primary)]"
           >
             {exportNotice}
           </div>
@@ -187,41 +187,47 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
 
         {/* 3 Key Metrics */}
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-            <p className="text-xs text-slate-400">Hoàn thành 10 học phần lõi</p>
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
+            <p className="text-xs text-[var(--text-secondary)]">
+              Hoàn thành 10 học phần lõi
+            </p>
             <div className="mt-1 flex items-baseline justify-between">
               <span
                 data-testid="core-completion-percent"
-                className="text-2xl font-bold text-emerald-400"
+                className="text-2xl font-bold text-[var(--accent-success)]"
               >
                 {corePercent}%
               </span>
-              <span className="font-mono text-xs text-slate-400">
+              <span className="font-mono text-xs text-[var(--text-secondary)]">
                 {coreCompletedUnits}/{coreTotalUnits} đơn vị
               </span>
             </div>
-            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--bg-inset)]">
               <div
-                className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                className="h-full rounded-full bg-[var(--accent-success)] transition-all duration-300"
                 style={{ width: `${corePercent}%` }}
               />
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-            <p className="text-xs text-slate-400">Huy hiệu 21 dự án lõi</p>
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
+            <p className="text-xs text-[var(--text-secondary)]">
+              Huy hiệu 21 dự án lõi
+            </p>
             <div className="mt-1 flex items-baseline justify-between">
               <span
                 data-testid="core-badges-count"
-                className="text-2xl font-bold text-amber-400"
+                className="text-2xl font-bold text-[var(--accent-colab)]"
               >
                 {unlockedCoreBadges}/{coreProjectBadges.length}
               </span>
-              <span className="text-xs text-slate-400">huy hiệu đã mở</span>
+              <span className="text-xs text-[var(--text-secondary)]">
+                huy hiệu đã mở
+              </span>
             </div>
-            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-800">
+            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[var(--bg-inset)]">
               <div
-                className="h-full rounded-full bg-amber-400 transition-all duration-300"
+                className="h-full rounded-full bg-[var(--accent-colab)] transition-all duration-300"
                 style={{
                   width: `${
                     coreProjectBadges.length > 0
@@ -235,15 +241,19 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-            <p className="text-xs text-slate-400">Nhánh mở rộng Giao diện (M11)</p>
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
+            <p className="text-xs text-[var(--text-secondary)]">
+              Nhánh mở rộng Giao diện (M11)
+            </p>
             <div className="mt-1 flex items-baseline justify-between">
-              <span className="text-2xl font-bold text-sky-400">
+              <span className="text-2xl font-bold text-[var(--accent-primary)]">
                 {unlockedExtBadges}/{extensionProjectBadges.length}
               </span>
-              <span className="text-xs text-slate-400">dự án mở rộng</span>
+              <span className="text-xs text-[var(--text-secondary)]">
+                dự án mở rộng
+              </span>
             </div>
-            <p className="mt-2 text-xs text-slate-400">
+            <p className="mt-2 text-xs text-[var(--text-secondary)]">
               Web UI DOM (Pyodide FFI) &amp; Lộ trình PyQt5 cục bộ.
             </p>
           </div>
@@ -253,36 +263,38 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
       {/* 10 Core Modules Progress Grid */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-bold text-white">
+          <h3 className="text-base font-bold text-[var(--text-primary)]">
             Tiến độ 10 Học phần Lõi (M1 → M10)
           </h3>
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-[var(--text-secondary)]">
             Nhấn vào học phần để tiếp tục bài học tiếp theo
           </span>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           {coreModules.map((mod) => {
             const stats = getModuleStats(mod, progressMap);
             return (
               <div
                 key={mod.id}
                 data-testid={`dashboard-module-${mod.id}`}
-                className="flex flex-col justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4 transition hover:border-slate-700"
+                className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition hover:border-[var(--border-strong)]"
               >
                 <div className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
-                    <h4 className="text-sm font-semibold text-white">
+                    <h4 className="text-sm font-semibold text-[var(--text-primary)]">
                       {mod.titleVi}
                     </h4>
-                    <span className="shrink-0 rounded-full bg-slate-800 px-2 py-0.5 font-mono text-xs text-emerald-300">
+                    <span className="shrink-0 rounded-full bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-xs text-[var(--accent-success)]">
                       {stats.percent}%
                     </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-inset)]">
                     <div
                       className={`h-full rounded-full transition-all duration-300 ${
-                        stats.percent === 100 ? 'bg-emerald-400' : 'bg-sky-500'
+                        stats.percent === 100
+                          ? 'bg-[var(--accent-success)]'
+                          : 'bg-[var(--accent-primary)]'
                       }`}
                       style={{ width: `${stats.percent}%` }}
                     />
@@ -290,14 +302,14 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
                 </div>
 
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="text-slate-400">
+                  <span className="text-[var(--text-secondary)]">
                     Hoàn thành {stats.completed}/{stats.total} bài &amp; dự án
                   </span>
                   {stats.nextLesson && (
                     <button
                       type="button"
                       onClick={() => onOpenLesson(stats.nextLesson!.id)}
-                      className="rounded-md bg-slate-800 px-2.5 py-1 font-medium text-sky-300 transition hover:bg-sky-600 hover:text-white"
+                      className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 font-medium text-[var(--accent-primary)] transition hover:border-[var(--accent-primary)]"
                     >
                       {stats.completed === stats.total
                         ? 'Ôn lại'
@@ -315,7 +327,7 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
         {/* Extension Modules (M11) */}
         {extensionModules.length > 0 && (
           <div className="space-y-2 pt-2">
-            <h3 className="text-sm font-semibold text-sky-300">
+            <h3 className="text-sm font-semibold text-[var(--accent-primary)]">
               Nhánh Mở rộng Giao diện &amp; Ứng dụng (Tùy chọn)
             </h3>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -325,33 +337,33 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
                   <div
                     key={mod.id}
                     data-testid={`dashboard-module-${mod.id}`}
-                    className="flex flex-col justify-between gap-3 rounded-xl border border-sky-500/30 bg-sky-950/20 p-4"
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
-                        <h4 className="text-sm font-semibold text-white">
+                        <h4 className="text-sm font-semibold text-[var(--text-primary)]">
                           {mod.titleVi}
                         </h4>
-                        <span className="shrink-0 rounded-full bg-sky-500/20 px-2 py-0.5 font-mono text-xs text-sky-300">
+                        <span className="shrink-0 rounded-full bg-[var(--accent-primary-soft)] px-2 py-0.5 font-mono text-xs text-[var(--accent-primary)]">
                           {stats.percent}%
                         </span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-inset)]">
                         <div
-                          className="h-full rounded-full bg-sky-400 transition-all duration-300"
+                          className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-300"
                           style={{ width: `${stats.percent}%` }}
                         />
                       </div>
                     </div>
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="text-slate-300">
+                      <span className="text-[var(--text-secondary)]">
                         Hoàn thành {stats.completed}/{stats.total} đơn vị
                       </span>
                       {stats.nextLesson && (
                         <button
                           type="button"
                           onClick={() => onOpenLesson(stats.nextLesson!.id)}
-                          className="rounded-md bg-sky-600/80 px-2.5 py-1 font-medium text-white transition hover:bg-sky-500"
+                          className="rounded-md bg-[var(--accent-primary-solid)] px-2.5 py-1 font-medium text-white transition hover:opacity-90"
                         >
                           Khám phá M11 →
                         </button>
@@ -368,14 +380,14 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
       {/* 21 Core Project Badges + M11 Extension Badges */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-bold text-white">
+          <h3 className="text-base font-bold text-[var(--text-primary)]">
             Bộ Sưu Tập Huy Hiệu Dự Án Thực Chiến ({coreProjectBadges.length} lõi
             {extensionProjectBadges.length > 0
               ? ` + ${extensionProjectBadges.length} mở rộng`
               : ''}
             )
           </h3>
-          <span className="text-xs text-slate-400">
+          <span className="text-xs text-[var(--text-secondary)]">
             Hoàn thành 100% test case dự án để mở khóa huy hiệu vàng
           </span>
         </div>
@@ -392,34 +404,34 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
               onClick={() => onOpenLesson(badge.id)}
               className={`flex items-center gap-3 rounded-xl border p-3 text-left transition ${
                 badge.passed
-                  ? 'border-amber-400/50 bg-amber-500/15 hover:bg-amber-500/20'
+                  ? 'border-[var(--accent-colab)]/55 bg-[var(--accent-colab-soft)]'
                   : badge.inProgress
-                    ? 'border-sky-500/40 bg-sky-500/10 hover:bg-sky-500/15'
-                    : 'border-slate-800 bg-slate-900/60 hover:border-slate-700'
+                    ? 'border-[var(--accent-primary)]/45 bg-[var(--accent-primary-soft)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
               }`}
             >
               <div
                 className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-bold ${
                   badge.passed
-                    ? 'bg-amber-400 text-slate-950 shadow-sm'
+                    ? 'bg-[var(--accent-colab)] text-slate-950'
                     : badge.inProgress
-                      ? 'bg-sky-500/25 text-sky-300 ring-1 ring-sky-500/40'
-                      : 'bg-slate-800 text-slate-400'
+                      ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                      : 'bg-[var(--bg-canvas)] text-[var(--text-muted)]'
                 }`}
               >
                 {badge.passed ? '★' : badge.code}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-[11px] font-semibold text-amber-300">
+                  <span className="font-mono text-[11px] font-semibold text-[var(--accent-colab)]">
                     {badge.code}
                   </span>
                   {!badge.isCore && (
-                    <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-medium text-sky-300">
+                    <span className="rounded bg-[var(--accent-primary-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent-primary)]">
                       M11
                     </span>
                   )}
-                  <span className="ml-auto text-[11px] font-medium text-slate-400">
+                  <span className="ml-auto text-[11px] font-medium text-[var(--text-secondary)]">
                     {badge.passed
                       ? 'Đã mở khóa'
                       : badge.inProgress
@@ -427,7 +439,7 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
                         : 'Chưa mở'}
                   </span>
                 </div>
-                <p className="mt-0.5 truncate text-xs font-medium text-slate-100">
+                <p className="mt-0.5 truncate text-xs font-medium text-[var(--text-primary)]">
                   {badge.titleVi}
                 </p>
               </div>

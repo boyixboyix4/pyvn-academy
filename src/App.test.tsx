@@ -9,11 +9,12 @@ class MockWorker {
   terminate = vi.fn();
 }
 
-describe('App, Giao diện học 4 tầng & Trang Tổng quan tiến độ (Giai đoạn 2–4)', () => {
+describe('App, Giao diện Google Colab, 4 tầng & Trang Tổng quan tiến độ', () => {
   const originalWorker = globalThis.Worker;
 
   beforeEach(() => {
     window.localStorage.clear();
+    document.documentElement.dataset.theme = 'dark';
     vi.stubGlobal('Worker', MockWorker);
   });
 
@@ -79,6 +80,7 @@ describe('App, Giao diện học 4 tầng & Trang Tổng quan tiến độ (Giai
       value: revokeObjectURLMock,
     });
 
+    vi.useFakeTimers();
     try {
       render(<App />);
 
@@ -102,12 +104,15 @@ describe('App, Giao diện học 4 tầng & Trang Tổng quan tiến độ (Giai
       expect(screen.getByTestId('export-zip-notice')).toHaveTextContent(
         'pyvn-academy-du-an.zip',
       );
+      vi.runAllTimers();
+      expect(revokeObjectURLMock).toHaveBeenCalledTimes(1);
 
       // Bấm vào huy hiệu dự án P20 -> nhảy thẳng sang bài học P20
       fireEvent.click(screen.getByTestId('project-badge-m10-p20-pokedex-api'));
       expect(screen.getByTestId('lesson-workspace')).toBeInTheDocument();
       expect(screen.getByText('m10-p20-pokedex-api')).toBeInTheDocument();
     } finally {
+      vi.useRealTimers();
       Object.defineProperty(URL, 'createObjectURL', {
         writable: true,
         configurable: true,
@@ -121,11 +126,12 @@ describe('App, Giao diện học 4 tầng & Trang Tổng quan tiến độ (Giai
     }
   });
 
-  it('không gọi scrollIntoView làm tụt trang khi chuyển học phần, tab bài học, xóa màn hình hay chuyển Playground', () => {
+  it('không gọi scrollIntoView làm tụt trang khi mở Mục lục, chuyển học phần, tab bài học, xóa màn hình hay chuyển Playground', () => {
     const scrollIntoViewSpy = vi.spyOn(Element.prototype, 'scrollIntoView');
 
     render(<App />);
 
+    fireEvent.click(screen.getByTestId('rail-outline-btn'));
     fireEvent.click(screen.getByTestId('module-tab-m02-conditionals'));
     fireEvent.click(screen.getByTestId('tab-parsons'));
     fireEvent.click(screen.getByTestId('tab-challenge'));
@@ -133,5 +139,41 @@ describe('App, Giao diện học 4 tầng & Trang Tổng quan tiến độ (Giai
     fireEvent.click(screen.getByTestId('nav-playground-btn'));
 
     expect(scrollIntoViewSpy).not.toHaveBeenCalled();
+  });
+
+  it('hỗ trợ chuyển đổi Sáng/Tối, bố cục Notebook ↔ Split IDE, Left Icon Rail (Scratchpad & Focus) và Command Palette Ctrl+K', () => {
+    render(<App />);
+
+    // Mặc định Dark + Notebook
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(screen.getByTestId('workspace-notebook-mode')).toBeInTheDocument();
+
+    // Đổi sang Light Mode và lưu localStorage
+    fireEvent.click(screen.getByTestId('theme-toggle-btn'));
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(window.localStorage.getItem('pyvn-academy-theme')).toBe('light');
+
+    // Chuyển bố cục Notebook -> Split IDE
+    fireEvent.click(screen.getByTestId('layout-toggle-btn'));
+    expect(screen.getByTestId('workspace-split-mode')).toBeInTheDocument();
+
+    // Mở Scratchpad từ Left Icon Rail
+    fireEvent.click(screen.getByTestId('rail-scratchpad-btn'));
+    expect(screen.getByTestId('scratchpad-drawer')).toBeInTheDocument();
+
+    // Bật / thoát Focus Mode
+    fireEvent.click(screen.getByTestId('rail-focus-btn'));
+    expect(screen.getByTestId('exit-focus-btn')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('exit-focus-btn'));
+    expect(screen.queryByTestId('exit-focus-btn')).not.toBeInTheDocument();
+
+    // Mở Command Palette bằng nút Ctrl+K, tìm m02-l01 và nhấn Enter
+    fireEvent.click(screen.getByTestId('command-palette-trigger'));
+    const paletteInput = screen.getByTestId('command-palette-input');
+    fireEvent.change(paletteInput, { target: { value: 'm02-l01' } });
+    fireEvent.keyDown(paletteInput, { key: 'Enter' });
+
+    expect(screen.queryByTestId('command-palette-modal')).not.toBeInTheDocument();
+    expect(screen.getByText('m02-l01-if-elif-else')).toBeInTheDocument();
   });
 });

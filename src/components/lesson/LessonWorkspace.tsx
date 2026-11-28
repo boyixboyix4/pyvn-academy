@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ThemeMode } from '../../hooks/useTheme';
+import type { LayoutMode } from '../../hooks/useWorkspacePrefs';
 import { usePythonRunner } from '../../hooks/usePythonRunner';
 import type { LessonSpec } from '../../types/lesson';
 import {
@@ -28,12 +30,34 @@ import { ViErrorCard } from './ViErrorCard';
 
 export interface LessonWorkspaceProps {
   lesson: LessonSpec;
+  theme: ThemeMode;
+  layoutMode: LayoutMode;
+  splitRatio: number;
+  focusMode: boolean;
+  onSplitRatioChange: (ratio: number) => void;
+  onToggleLayout: () => void;
+  onSuggestLayoutForTier: (tier: 'concept' | 'parsons' | 'challenge') => void;
+  filesDrawerOpen: boolean;
+  onCloseFilesDrawer: () => void;
+  variablesSignal: number;
 }
 
 type LeftTierTab = 'concept' | 'parsons' | 'challenge';
 type RightOutputTab = 'terminal' | 'visualizer' | 'dom_sandbox';
 
-export function LessonWorkspace({ lesson }: LessonWorkspaceProps) {
+export function LessonWorkspace({
+  lesson,
+  theme,
+  layoutMode,
+  splitRatio,
+  focusMode,
+  onSplitRatioChange,
+  onToggleLayout,
+  onSuggestLayoutForTier,
+  filesDrawerOpen,
+  onCloseFilesDrawer,
+  variablesSignal,
+}: LessonWorkspaceProps) {
   const [progress, setProgress] = useState<LessonProgress>(() =>
     loadLessonProgress(lesson.id, lesson.codingChallenge.starterFiles),
   );
@@ -47,7 +71,10 @@ export function LessonWorkspace({ lesson }: LessonWorkspaceProps) {
   const [livePokeQuery, setLivePokeQuery] = useState<string>('eevee');
   const [livePokeResult, setLivePokeResult] = useState<string | null>(null);
   const [isFetchingPoke, setIsFetchingPoke] = useState<boolean>(false);
+  const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
   const lastAudioSignatureRef = useRef<string>('');
+  const splitContainerRef = useRef<HTMLDivElement | null>(null);
+  const prevVariablesSignalRef = useRef<number>(variablesSignal);
 
   const runner = usePythonRunner();
 
@@ -90,6 +117,68 @@ export function LessonWorkspace({ lesson }: LessonWorkspaceProps) {
       setAudioNotice(outcome.messageVi);
     }
   }, [runner.outputs, supportsWebAudio]);
+
+  // Persist progress automatically to localStorage + IndexedDB
+  useEffect(() => {
+    saveLessonProgress(progress);
+  }, [progress]);
+
+  // Mark codingPassed when grade succeeds
+  useEffect(() => {
+    if (runner.gradeResult?.passed && !progress.codingPassed) {
+      setProgress((prev) => ({ ...prev, codingPassed: true }));
+    }
+  }, [progress.codingPassed, runner.gradeResult?.passed]);
+
+  const activeFileContent = progress.savedFiles[activeFile] ?? '';
+  const mainPyCode = progress.savedFiles['main.py'] ?? '';
+  const isBusy = runner.isRunning || runner.isGrading || runner.isTracing;
+
+  // Trigger Variables (sys.settrace) when user clicks {x} on Left Icon Rail
+  useEffect(() => {
+    if (variablesSignal === prevVariablesSignalRef.current) return;
+    prevVariablesSignalRef.current = variablesSignal;
+    setActiveOutputTab('visualizer');
+    if (
+      runner.traceResult === null &&
+      runner.status === 'ready' &&
+      !isBusy
+    ) {
+      const firstStdin = lesson.codingChallenge.testCases[0]?.stdinLines ?? [];
+      runner.traceCode(mainPyCode, firstStdin);
+    }
+  }, [
+    isBusy,
+    lesson.codingChallenge.testCases,
+    mainPyCode,
+    runner,
+    variablesSignal,
+  ]);
+
+  // Resizable split drag listeners
+  useEffect(() => {
+    if (!isDraggingSplit) return;
+
+    const handlePointerMove = (event: PointerEvent) => {
+      const container = splitContainerRef.current;
+      if (!container) return;
+      const rect = container.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const pct = ((event.clientX - rect.left) / rect.width) * 100;
+      onSplitRatioChange(pct);
+    };
+
+    const handlePointerUp = () => {
+      setIsDraggingSplit(false);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+    };
+  }, [isDraggingSplit, onSplitRatioChange]);
 
   const handleTestWebAudio = () => {
     const outcome = playAlarmTone(880);
@@ -134,21 +223,6 @@ export function LessonWorkspace({ lesson }: LessonWorkspaceProps) {
       setIsFetchingPoke(false);
     }
   };
-
-  // Persist progress automatically to localStorage + IndexedDB
-  useEffect(() => {
-    saveLessonProgress(progress);
-  }, [progress]);
-
-  // Mark codingPassed when grade succeeds
-  useEffect(() => {
-    if (runner.gradeResult?.passed && !progress.codingPassed) {
-      setProgress((prev) => ({ ...prev, codingPassed: true }));
-    }
-  }, [progress.codingPassed, runner.gradeResult?.passed]);
-
-  const activeFileContent = progress.savedFiles[activeFile] ?? '';
-  const mainPyCode = progress.savedFiles['main.py'] ?? '';
 
   const updateFileContent = (fileName: string, content: string) => {
     setProgress((prev) => ({
@@ -222,6 +296,12 @@ export function LessonWorkspace({ lesson }: LessonWorkspaceProps) {
     updateFileContent('main.py', exampleCode);
     setActiveFile('main.py');
     setActiveTier('challenge');
+    onSuggestLayoutForTier('challenge');
+  };
+
+  const handleSelectTier = (tier: LeftTierTab) => {
+    setActiveTier(tier);
+    onSuggestLayoutForTier(tier);
   };
 
   const completedTiers = [
@@ -230,400 +310,568 @@ export function LessonWorkspace({ lesson }: LessonWorkspaceProps) {
     progress.codingPassed,
   ].filter(Boolean).length;
 
-  const isBusy = runner.isRunning || runner.isGrading || runner.isTracing;
+  const lessonHeaderBlock = (
+    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+      <div className="min-w-0 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded bg-[var(--accent-colab-soft)] px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--accent-colab)]">
+            {lesson.id}
+          </span>
+          <span className="text-xs text-[var(--text-secondary)]">
+            ~{lesson.estimatedMinutes} phút
+          </span>
+        </div>
+        <h2 className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-xl">
+          {lesson.titleVi}
+        </h2>
+      </div>
 
-  return (
-    <section
-      data-testid="lesson-workspace"
-      className="space-y-4"
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span
+          data-testid="lesson-progress-badge"
+          className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--text-secondary)]"
+        >
+          Tiến độ: {completedTiers}/3 mốc
+        </span>
+        <button
+          type="button"
+          onClick={() => {
+            setProgress(
+              createDefaultProgress(
+                lesson.id,
+                lesson.codingChallenge.starterFiles,
+              ),
+            );
+            runner.clearOutput();
+            runner.clearResults();
+          }}
+          className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+        >
+          Làm lại từ đầu
+        </button>
+      </div>
+    </div>
+  );
+
+  const tierTabsBlock = (
+    <div
+      role="tablist"
+      aria-label="Các tầng bài học"
+      className="flex items-center gap-1 border-b border-[var(--border-subtle)]"
     >
-      {/* Lesson Banner & 4-Tier Progress */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded bg-sky-500/15 px-2 py-0.5 font-mono text-xs text-sky-300 ring-1 ring-sky-500/30">
-              {lesson.id}
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTier === 'concept'}
+        data-testid="tab-concept"
+        onClick={() => handleSelectTier('concept')}
+        className={`relative px-3 py-2.5 text-xs font-semibold transition ${
+          activeTier === 'concept'
+            ? 'text-[var(--accent-primary)] after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-[var(--accent-primary)]'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+        }`}
+      >
+        1. Lý thuyết {progress.predictPassed ? '✔' : ''}
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTier === 'parsons'}
+        data-testid="tab-parsons"
+        disabled={!lesson.parsonsTask}
+        onClick={() => handleSelectTier('parsons')}
+        className={`relative px-3 py-2.5 text-xs font-semibold transition disabled:opacity-35 ${
+          activeTier === 'parsons'
+            ? 'text-[var(--accent-primary)] after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-[var(--accent-primary)]'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+        }`}
+      >
+        2. Xếp khối {progress.parsonsPassed ? '✔' : ''}
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTier === 'challenge'}
+        data-testid="tab-challenge"
+        onClick={() => handleSelectTier('challenge')}
+        className={`relative px-3 py-2.5 text-xs font-semibold transition ${
+          activeTier === 'challenge'
+            ? 'text-[var(--accent-primary)] after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-[var(--accent-primary)]'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+        }`}
+      >
+        3. Thực hành {progress.codingPassed ? '✔' : ''}
+      </button>
+    </div>
+  );
+
+  const tierContentBlock = (
+    <div className="pt-4">
+      {activeTier === 'concept' && (
+        <ConceptAndQuizPanel
+          lesson={lesson}
+          predictPassed={progress.predictPassed}
+          onPredictPassed={() =>
+            setProgress((prev) => ({ ...prev, predictPassed: true }))
+          }
+          onTryExampleCode={handleTryExampleCode}
+          onNextTier={() =>
+            handleSelectTier(lesson.parsonsTask ? 'parsons' : 'challenge')
+          }
+        />
+      )}
+
+      {activeTier === 'parsons' && lesson.parsonsTask && (
+        <ParsonsPanel
+          task={lesson.parsonsTask}
+          passed={progress.parsonsPassed}
+          onPassed={() =>
+            setProgress((prev) => ({ ...prev, parsonsPassed: true }))
+          }
+          onSwitchToFreeCode={() => handleSelectTier('challenge')}
+        />
+      )}
+
+      {activeTier === 'challenge' && (
+        <div className="space-y-4">
+          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+            <span className="rounded bg-[var(--accent-success-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-success)]">
+              Tầng 3 — Thử thách gõ mã tự động chấm
             </span>
-            <span className="text-xs text-slate-400">
-              ~{lesson.estimatedMinutes} phút
+            <div className="mt-2.5 text-sm leading-relaxed whitespace-pre-wrap text-[var(--text-primary)]">
+              {lesson.codingChallenge.promptVi}
+            </div>
+          </div>
+
+          <HintAccordion
+            hints={lesson.codingChallenge.progressiveHintsVi}
+            unlockedLevel={progress.unlockedHintLevel}
+            onUnlockNext={() =>
+              setProgress((prev) => ({
+                ...prev,
+                unlockedHintLevel: Math.min(3, prev.unlockedHintLevel + 1),
+              }))
+            }
+          />
+
+          <TestResultsPanel
+            testCases={lesson.codingChallenge.testCases}
+            gradeResult={runner.gradeResult}
+            isGrading={runner.isGrading}
+          />
+        </div>
+      )}
+    </div>
+  );
+
+  const codeCellBlock = (
+    <div className="space-y-4">
+      <div className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <FileExplorer
+          files={progress.savedFiles}
+          activeFile={activeFile}
+          vfsMode={vfsMode}
+          onSelectFile={setActiveFile}
+          onCreateFile={handleCreateFile}
+          onDeleteFile={handleDeleteFile}
+          onResetFiles={handleResetFiles}
+        />
+
+        {resetToast && (
+          <div
+            data-testid="reset-code-toast"
+            role="status"
+            className="border-b border-[var(--border-subtle)] bg-[var(--accent-amber-soft)] px-3 py-1.5 text-xs text-[var(--accent-amber)]"
+          >
+            {resetToast}
+          </div>
+        )}
+
+        {/* Colab Cell Action Bar (restrained colors, circular Play ▶) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              data-testid="run-button"
+              title="Chạy thử mã Python (Ctrl + Enter)"
+              aria-label={runner.isRunning ? 'Đang chạy' : 'Chạy thử (Ctrl+Enter)'}
+              disabled={runner.status !== 'ready' || isBusy}
+              onClick={handleRun}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-sm text-[var(--text-primary)] shadow-sm transition hover:border-[var(--accent-colab)] hover:text-[var(--accent-colab)] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {runner.isRunning ? '…' : '▶'}
+            </button>
+            <span className="text-xs text-[var(--text-secondary)]">
+              {runner.isRunning ? 'Đang chạy...' : 'Chạy thử'}{' '}
+              <span className="hidden font-mono text-[11px] text-[var(--text-muted)] sm:inline">
+                (Ctrl+Enter)
+              </span>
             </span>
           </div>
-          <h2 className="mt-1 text-lg font-bold text-white">
-            {lesson.titleVi}
-          </h2>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="grade-button"
+              disabled={runner.status !== 'ready' || isBusy}
+              onClick={handleGrade}
+              className="rounded-lg bg-[var(--accent-success-solid)] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-45"
+            >
+              {runner.isGrading ? 'Đang chấm...' : 'Chấm bài'}
+            </button>
+            <button
+              type="button"
+              data-testid="trace-button"
+              disabled={runner.status !== 'ready' || isBusy}
+              onClick={handleTrace}
+              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-40"
+            >
+              Chạy từng dòng
+            </button>
+            <button
+              type="button"
+              data-testid="stop-button"
+              disabled={!isBusy}
+              onClick={runner.stopExecution}
+              className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition disabled:opacity-35 ${
+                isBusy
+                  ? 'border-[var(--accent-danger-solid)] bg-[var(--accent-danger-solid)] text-white hover:opacity-90'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+              }`}
+            >
+              Dừng
+            </button>
+            <button
+              type="button"
+              data-testid="layout-toggle-btn"
+              onClick={onToggleLayout}
+              title={
+                layoutMode === 'notebook'
+                  ? 'Ghim sang Split IDE 2 cột (Alt+\\)'
+                  : 'Thả về Notebook 1 cột (Alt+\\)'
+              }
+              aria-label={
+                layoutMode === 'notebook'
+                  ? 'Chuyển sang bố cục Split IDE'
+                  : 'Chuyển sang bố cục Notebook'
+              }
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                layoutMode === 'split'
+                  ? 'border-[var(--accent-colab)]/50 bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <span aria-hidden="true">◫</span>
+              <span className="hidden sm:inline">
+                {layoutMode === 'notebook' ? 'Split IDE' : 'Notebook'}
+              </span>
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span
-            data-testid="lesson-progress-badge"
-            className="rounded-full bg-emerald-500/15 px-3 py-1 font-medium text-emerald-300 ring-1 ring-emerald-500/40"
-          >
-            Tiến độ bài học: {completedTiers}/3 mốc
-          </span>
+        <div
+          className={
+            layoutMode === 'split'
+              ? 'h-[280px] lg:h-[340px]'
+              : 'h-[280px] sm:h-[320px]'
+          }
+        >
+          <CodeEditor
+            value={activeFileContent}
+            onChange={(val) => updateFileContent(activeFile, val)}
+            onRunShortcut={handleRun}
+            theme={theme}
+          />
+        </div>
+      </div>
+
+      {runner.lastViError && <ViErrorCard error={runner.lastViError} />}
+
+      {supportsWebAudio && (
+        <div
+          data-testid="web-audio-bar"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--accent-amber-soft)] px-3 py-2 text-xs text-[var(--text-primary)]"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-[var(--accent-amber)]">
+              Cầu nối Web Audio API:
+            </span>
+            <span>
+              {audioNotice ??
+                'Tự động phát chuông 880Hz khi mã Python in [WEB AUDIO 880Hz].'}
+            </span>
+          </div>
           <button
             type="button"
-            onClick={() => {
-              setProgress(
-                createDefaultProgress(
-                  lesson.id,
-                  lesson.codingChallenge.starterFiles,
-                ),
-              );
-              runner.clearOutput();
-              runner.clearResults();
-            }}
-            className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-700"
+            data-testid="web-audio-test-btn"
+            onClick={handleTestWebAudio}
+            className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-1 font-medium text-[var(--text-primary)] transition hover:border-[var(--accent-colab)]"
           >
-            Làm lại từ đầu
+            Thử phát chuông 880Hz
           </button>
         </div>
-      </div>
+      )}
 
-      {/* Split Screen Layout */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        {/* LEFT PANE: 4-Tier Pedagogy */}
-        <div className="flex min-w-0 flex-col rounded-xl border border-slate-800 bg-slate-900/75 lg:col-span-5">
-          <div
-            role="tablist"
-            aria-label="Các tầng bài học"
-            className="grid grid-cols-3 border-b border-slate-800 bg-slate-950/60 p-1.5 text-xs"
+      {supportsLivePokeApi && (
+        <div
+          data-testid="live-pokeapi-bar"
+          className="space-y-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2.5 text-xs text-[var(--text-primary)]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-[var(--accent-success)]">
+              Kết nối PokéAPI thật (HTTPS CORS — pyvn_http.get_json / fetch):
+            </span>
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                aria-label="Tên Pokémon tra cứu trực tiếp"
+                value={livePokeQuery}
+                onChange={(e) => setLivePokeQuery(e.target.value)}
+                placeholder="eevee, snorlax..."
+                className="w-28 rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+              />
+              <button
+                type="button"
+                data-testid="live-pokeapi-fetch-btn"
+                disabled={isFetchingPoke}
+                onClick={() => void handleLivePokeFetch()}
+                className="rounded-lg bg-[var(--accent-primary-solid)] px-2.5 py-1 font-medium text-white transition hover:opacity-90 disabled:opacity-50"
+              >
+                {isFetchingPoke ? 'Đang gọi...' : 'Gọi PokéAPI thật'}
+              </button>
+            </div>
+          </div>
+          {livePokeResult && (
+            <p
+              data-testid="live-pokeapi-result"
+              className="rounded bg-[var(--bg-inset)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--accent-success)]"
+            >
+              {livePokeResult}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Output Tabs */}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setActiveOutputTab('terminal')}
+            className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
+              activeOutputTab === 'terminal'
+                ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
           >
+            Terminal đầu ra
+          </button>
+          <button
+            type="button"
+            data-testid="visualizer-tab-btn"
+            onClick={() => setActiveOutputTab('visualizer')}
+            className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
+              activeOutputTab === 'visualizer'
+                ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--accent-primary)]'
+                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            Trực quan hóa từng dòng
+            {runner.traceResult
+              ? ` (${runner.traceResult.steps.length} bước)`
+              : ''}
+          </button>
+          {supportsDomSandbox && (
             <button
               type="button"
-              role="tab"
-              aria-selected={activeTier === 'concept'}
-              data-testid="tab-concept"
-              onClick={() => setActiveTier('concept')}
-              className={`rounded-lg px-2 py-2 font-medium transition ${
-                activeTier === 'concept'
-                  ? 'bg-sky-600 text-white'
-                  : 'text-slate-300 hover:bg-slate-800'
+              data-testid="dom-sandbox-tab-btn"
+              onClick={() => setActiveOutputTab('dom_sandbox')}
+              className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
+                activeOutputTab === 'dom_sandbox'
+                  ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--accent-primary)]'
+                  : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              1. Lý thuyết {progress.predictPassed ? '✔' : ''}
+              Khung DOM Sandbox (
+              {extractHtmlWidgetsFromOutputs(runner.outputs).length})
             </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTier === 'parsons'}
-              data-testid="tab-parsons"
-              disabled={!lesson.parsonsTask}
-              onClick={() => setActiveTier('parsons')}
-              className={`rounded-lg px-2 py-2 font-medium transition disabled:opacity-40 ${
-                activeTier === 'parsons'
-                  ? 'bg-violet-600 text-white'
-                  : 'text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              2. Xếp khối {progress.parsonsPassed ? '✔' : ''}
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTier === 'challenge'}
-              data-testid="tab-challenge"
-              onClick={() => setActiveTier('challenge')}
-              className={`rounded-lg px-2 py-2 font-medium transition ${
-                activeTier === 'challenge'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              3. Thực hành {progress.codingPassed ? '✔' : ''}
-            </button>
-          </div>
-
-          <div className="max-h-[760px] flex-1 overflow-y-auto p-4">
-            {activeTier === 'concept' && (
-              <ConceptAndQuizPanel
-                lesson={lesson}
-                predictPassed={progress.predictPassed}
-                onPredictPassed={() =>
-                  setProgress((prev) => ({ ...prev, predictPassed: true }))
-                }
-                onTryExampleCode={handleTryExampleCode}
-                onNextTier={() =>
-                  setActiveTier(lesson.parsonsTask ? 'parsons' : 'challenge')
-                }
-              />
-            )}
-
-            {activeTier === 'parsons' && lesson.parsonsTask && (
-              <ParsonsPanel
-                task={lesson.parsonsTask}
-                passed={progress.parsonsPassed}
-                onPassed={() =>
-                  setProgress((prev) => ({ ...prev, parsonsPassed: true }))
-                }
-                onSwitchToFreeCode={() => setActiveTier('challenge')}
-              />
-            )}
-
-            {activeTier === 'challenge' && (
-              <div className="space-y-4">
-                <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-                  <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
-                    Tầng 3 — Thử thách gõ mã tự động chấm
-                  </span>
-                  <div className="mt-2.5 text-sm leading-relaxed whitespace-pre-wrap text-slate-200">
-                    {lesson.codingChallenge.promptVi}
-                  </div>
-                </div>
-
-                <HintAccordion
-                  hints={lesson.codingChallenge.progressiveHintsVi}
-                  unlockedLevel={progress.unlockedHintLevel}
-                  onUnlockNext={() =>
-                    setProgress((prev) => ({
-                      ...prev,
-                      unlockedHintLevel: Math.min(3, prev.unlockedHintLevel + 1),
-                    }))
-                  }
-                />
-
-                <TestResultsPanel
-                  testCases={lesson.codingChallenge.testCases}
-                  gradeResult={runner.gradeResult}
-                  isGrading={runner.isGrading}
-                />
-              </div>
-            )}
-          </div>
+          )}
         </div>
 
-        {/* RIGHT PANE: Editor + VFS + Toolbar + Terminal / Visualizer */}
-        <div className="flex min-w-0 flex-col space-y-4 lg:col-span-7">
-          <div className="flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900/80">
-            <FileExplorer
-              files={progress.savedFiles}
-              activeFile={activeFile}
-              vfsMode={vfsMode}
-              onSelectFile={setActiveFile}
-              onCreateFile={handleCreateFile}
-              onDeleteFile={handleDeleteFile}
-              onResetFiles={handleResetFiles}
-            />
+        {activeOutputTab === 'terminal' ? (
+          <TerminalPanel
+            status={runner.status}
+            statusMessageVi={runner.statusMessageVi}
+            pythonVersion={runner.pythonVersion}
+            isRunning={runner.isRunning}
+            waitingForInput={runner.waitingForInput}
+            isCrossOriginIsolated={runner.isCrossOriginIsolated}
+            outputs={runner.outputs}
+            lastDurationMs={runner.lastDurationMs}
+            preloadedStdinText={preloadedStdinText}
+            onPreloadedStdinChange={setPreloadedStdinText}
+            onSubmitStdin={runner.submitStdin}
+            onClear={runner.clearOutput}
+          />
+        ) : activeOutputTab === 'dom_sandbox' && supportsDomSandbox ? (
+          <DomSandboxPanel outputs={runner.outputs} theme={theme} />
+        ) : (
+          <StepVisualizerPanel
+            sourceCode={mainPyCode}
+            traceResult={runner.traceResult}
+            isTracing={runner.isTracing}
+            onRunTrace={handleTrace}
+            canTrace={runner.status === 'ready' && !isBusy}
+          />
+        )}
 
-            {resetToast && (
-              <div
-                data-testid="reset-code-toast"
-                role="status"
-                className="border-b border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200"
-              >
-                {resetToast}
-              </div>
-            )}
-
-            <div className="flex flex-col gap-2 border-b border-slate-800 bg-slate-900 px-3 py-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-              <span className="text-xs text-slate-400">
-                CodeMirror 6 • Python 3.14{' '}
-                <span className="hidden text-slate-500 sm:inline">
-                  (Ctrl+Enter để chạy)
-                </span>
-              </span>
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-                <button
-                  type="button"
-                  data-testid="run-button"
-                  title="Chạy thử mã Python (Ctrl + Enter)"
-                  disabled={runner.status !== 'ready' || isBusy}
-                  onClick={handleRun}
-                  className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-sky-500 disabled:opacity-45"
-                >
-                  {runner.isRunning ? 'Đang chạy...' : 'Chạy thử (Ctrl+↵)'}
-                </button>
-                <button
-                  type="button"
-                  data-testid="grade-button"
-                  disabled={runner.status !== 'ready' || isBusy}
-                  onClick={handleGrade}
-                  className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-45"
-                >
-                  {runner.isGrading ? 'Đang chấm...' : 'Chấm bài'}
-                </button>
-                <button
-                  type="button"
-                  data-testid="trace-button"
-                  disabled={runner.status !== 'ready' || isBusy}
-                  onClick={handleTrace}
-                  className="rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-violet-500 disabled:opacity-45"
-                >
-                  Chạy từng dòng
-                </button>
-                <button
-                  type="button"
-                  data-testid="stop-button"
-                  disabled={!isBusy}
-                  onClick={runner.stopExecution}
-                  className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-rose-500 disabled:opacity-35"
-                >
-                  Dừng
-                </button>
-              </div>
-            </div>
-
-            <div className="h-[280px] sm:h-[340px]">
-              <CodeEditor
-                value={activeFileContent}
-                onChange={(val) => updateFileContent(activeFile, val)}
-                onRunShortcut={handleRun}
-              />
-            </div>
-          </div>
-
-          {runner.lastViError && <ViErrorCard error={runner.lastViError} />}
-
-          {/* Thanh cầu nối Web Audio API cho M9 P19 */}
-          {supportsWebAudio && (
-            <div
-              data-testid="web-audio-bar"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-100"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-amber-300">
-                  Cầu nối Web Audio API:
-                </span>
-                <span>
-                  {audioNotice ??
-                    'Tự động phát chuông 880Hz khi mã Python in [WEB AUDIO 880Hz].'}
-                </span>
-              </div>
-              <button
-                type="button"
-                data-testid="web-audio-test-btn"
-                onClick={handleTestWebAudio}
-                className="rounded-lg bg-amber-500 px-3 py-1 font-semibold text-slate-950 transition hover:bg-amber-400"
-              >
-                Thử phát chuông 880Hz
-              </button>
-            </div>
+        {supportsDomSandbox &&
+          activeOutputTab === 'terminal' &&
+          extractHtmlWidgetsFromOutputs(runner.outputs).length > 0 && (
+            <DomSandboxPanel outputs={runner.outputs} theme={theme} />
           )}
-
-          {/* Thanh kiểm tra PokéAPI trực tiếp (HTTPS Live Fetch) cho M10 P20 */}
-          {supportsLivePokeApi && (
-            <div
-              data-testid="live-pokeapi-bar"
-              className="space-y-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2.5 text-xs text-emerald-100"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-emerald-300">
-                  Kết nối PokéAPI thật (HTTPS CORS — pyvn_http.get_json / fetch):
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    aria-label="Tên Pokémon tra cứu trực tiếp"
-                    value={livePokeQuery}
-                    onChange={(e) => setLivePokeQuery(e.target.value)}
-                    placeholder="eevee, snorlax..."
-                    className="w-28 rounded border border-emerald-500/40 bg-slate-950 px-2 py-1 font-mono text-xs text-white focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    data-testid="live-pokeapi-fetch-btn"
-                    disabled={isFetchingPoke}
-                    onClick={() => void handleLivePokeFetch()}
-                    className="rounded-lg bg-emerald-600 px-2.5 py-1 font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
-                  >
-                    {isFetchingPoke ? 'Đang gọi...' : 'Gọi PokéAPI thật'}
-                  </button>
-                </div>
-              </div>
-              {livePokeResult && (
-                <p
-                  data-testid="live-pokeapi-result"
-                  className="rounded bg-slate-950/70 px-2.5 py-1.5 font-mono text-[11px] text-emerald-200"
-                >
-                  {livePokeResult}
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Output Tabs: Terminal vs Step Visualizer vs DOM Sandbox (M11) */}
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveOutputTab('terminal')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  activeOutputTab === 'terminal'
-                    ? 'bg-slate-800 text-white ring-1 ring-slate-600'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                Terminal đầu ra
-              </button>
-              <button
-                type="button"
-                data-testid="visualizer-tab-btn"
-                onClick={() => setActiveOutputTab('visualizer')}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  activeOutputTab === 'visualizer'
-                    ? 'bg-violet-600/25 text-violet-200 ring-1 ring-violet-500/40'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                Trực quan hóa từng dòng
-                {runner.traceResult
-                  ? ` (${runner.traceResult.steps.length} bước)`
-                  : ''}
-              </button>
-              {supportsDomSandbox && (
-                <button
-                  type="button"
-                  data-testid="dom-sandbox-tab-btn"
-                  onClick={() => setActiveOutputTab('dom_sandbox')}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    activeOutputTab === 'dom_sandbox'
-                      ? 'bg-sky-600/25 text-sky-200 ring-1 ring-sky-500/40'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  Khung DOM Sandbox (
-                  {extractHtmlWidgetsFromOutputs(runner.outputs).length})
-                </button>
-              )}
-            </div>
-
-            {activeOutputTab === 'terminal' ? (
-              <TerminalPanel
-                status={runner.status}
-                statusMessageVi={runner.statusMessageVi}
-                pythonVersion={runner.pythonVersion}
-                isRunning={runner.isRunning}
-                waitingForInput={runner.waitingForInput}
-                isCrossOriginIsolated={runner.isCrossOriginIsolated}
-                outputs={runner.outputs}
-                lastDurationMs={runner.lastDurationMs}
-                preloadedStdinText={preloadedStdinText}
-                onPreloadedStdinChange={setPreloadedStdinText}
-                onSubmitStdin={runner.submitStdin}
-                onClear={runner.clearOutput}
-              />
-            ) : activeOutputTab === 'dom_sandbox' && supportsDomSandbox ? (
-              <DomSandboxPanel outputs={runner.outputs} />
-            ) : (
-              <StepVisualizerPanel
-                sourceCode={mainPyCode}
-                traceResult={runner.traceResult}
-                isTracing={runner.isTracing}
-                onRunTrace={handleTrace}
-                canTrace={runner.status === 'ready' && !isBusy}
-              />
-            )}
-
-            {/* Hiển thị sẵn DOM Sandbox ngay dưới Terminal ở M11 khi đã có thẻ HTML được in ra */}
-            {supportsDomSandbox &&
-              activeOutputTab === 'terminal' &&
-              extractHtmlWidgetsFromOutputs(runner.outputs).length > 0 && (
-                <DomSandboxPanel outputs={runner.outputs} />
-              )}
-          </div>
-        </div>
       </div>
+    </div>
+  );
+
+  return (
+    <section data-testid="lesson-workspace" className="relative h-full">
+      {/* Slide-over Virtual Files Drawer from Left Icon Rail */}
+      {filesDrawerOpen && (
+        <>
+          <div
+            aria-hidden="true"
+            onClick={onCloseFilesDrawer}
+            className="fixed inset-0 top-12 z-30 bg-black/40"
+          />
+          <aside
+            data-testid="files-drawer"
+            aria-label="Quản lý tệp ảo"
+            className="fixed bottom-12 left-0 top-12 z-40 flex w-72 max-w-[85vw] flex-col border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-2xl md:bottom-0 md:left-12"
+          >
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] px-3.5 py-2.5">
+              <div>
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-primary)]">
+                  Tệp ảo ({vfsMode.toUpperCase()})
+                </h3>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  {vfsMode === 'idbfs'
+                    ? 'Lưu bền vững trên IndexedDB'
+                    : 'Bộ nhớ phiên làm việc MEMFS'}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Đóng quản lý tệp"
+                onClick={onCloseFilesDrawer}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]"
+              >
+                ×
+              </button>
+            </div>
+            <div className="flex-1 space-y-1.5 overflow-y-auto p-3">
+              {Object.keys(progress.savedFiles).map((fileName) => {
+                const isSelected = fileName === activeFile;
+                return (
+                  <div
+                    key={fileName}
+                    className={`flex items-center justify-between rounded-lg border px-2.5 py-2 text-xs ${
+                      isSelected
+                        ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveFile(fileName);
+                        onCloseFilesDrawer();
+                      }}
+                      className="flex-1 truncate text-left font-mono"
+                    >
+                      {fileName}
+                    </button>
+                    {fileName !== 'main.py' && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteFile(fileName)}
+                        className="ml-2 text-xs text-[var(--text-muted)] hover:text-[var(--accent-danger)]"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="border-t border-[var(--border-subtle)] p-3">
+              <button
+                type="button"
+                onClick={handleResetFiles}
+                className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
+              >
+                Khôi phục mã gốc
+              </button>
+            </div>
+          </aside>
+        </>
+      )}
+
+      {layoutMode === 'notebook' ? (
+        /* NOTEBOOK MODE: Single natural-scroll centered column */
+        <div
+          data-testid="workspace-notebook-mode"
+          className="mx-auto max-w-4xl space-y-5 px-3 py-5 sm:px-6"
+        >
+          {lessonHeaderBlock}
+          {tierTabsBlock}
+          {tierContentBlock}
+          <div className="border-t border-[var(--border-subtle)] pt-5">
+            {codeCellBlock}
+          </div>
+        </div>
+      ) : (
+        /* SPLIT IDE MODE: Full-height 2-column with draggable resizer */
+        <div
+          ref={splitContainerRef}
+          data-testid="workspace-split-mode"
+          style={{ ['--split-ratio' as string]: `${splitRatio}%` }}
+          className={`flex flex-col lg:flex-row lg:overflow-hidden ${
+            focusMode ? 'lg:h-screen' : 'lg:h-[calc(100vh-48px)]'
+          }`}
+        >
+          {/* Left Pane: Lesson & Tests */}
+          <div className="min-w-0 border-b border-[var(--border-subtle)] p-4 sm:px-5 lg:w-[var(--split-ratio)] lg:shrink-0 lg:overflow-y-auto lg:border-b-0">
+            <div className="space-y-4">
+              {lessonHeaderBlock}
+              {tierTabsBlock}
+              {tierContentBlock}
+            </div>
+          </div>
+
+          {/* Draggable Vertical Divider */}
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Kéo để điều chỉnh tỷ lệ hai khung"
+            title="Kéo để chỉnh độ rộng • Nhấp đúp để đặt lại"
+            onPointerDown={() => setIsDraggingSplit(true)}
+            onDoubleClick={() => onSplitRatioChange(44)}
+            className={`hidden w-1.5 shrink-0 cursor-col-resize items-center justify-center border-x border-[var(--border-subtle)] bg-[var(--bg-surface)] transition hover:bg-[var(--accent-primary-soft)] lg:flex ${
+              isDraggingSplit ? 'bg-[var(--accent-primary-soft)]' : ''
+            }`}
+          >
+            <span className="h-8 w-0.5 rounded-full bg-[var(--border-strong)]" />
+          </div>
+
+          {/* Right Pane: CodeMirror 6 + Terminal / Visualizer / Sandbox */}
+          <div className="min-w-0 flex-1 p-4 sm:px-5 lg:overflow-y-auto">
+            {codeCellBlock}
+          </div>
+        </div>
+      )}
     </section>
   );
 }

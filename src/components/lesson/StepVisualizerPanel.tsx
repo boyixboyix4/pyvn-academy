@@ -46,26 +46,26 @@ export function StepVisualizerPanel({
   return (
     <div
       data-testid="step-visualizer"
-      className="flex h-full min-h-[320px] flex-col rounded-xl border border-slate-800 bg-slate-900/80"
+      className="flex h-full min-h-[280px] flex-col overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-2.5">
-        <span className="text-xs font-semibold uppercase tracking-wider text-violet-300">
-          Xem máy tính chạy từng dòng (sys.settrace)
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] px-3.5 py-2">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+          Theo dõi biến &amp; từng dòng (sys.settrace)
         </span>
         <button
           type="button"
           data-testid="run-trace-btn"
           disabled={!canTrace || isTracing}
           onClick={onRunTrace}
-          className="rounded-md bg-violet-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-violet-500 disabled:opacity-40"
+          className="rounded-md border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-medium text-[var(--text-primary)] transition hover:border-[var(--accent-primary)] disabled:opacity-40"
         >
           {isTracing ? 'Đang phân tích...' : 'Phân tích từng bước'}
         </button>
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-4">
+      <div className="flex-1 space-y-4 overflow-y-auto p-3.5">
         {!traceResult && !isTracing && (
-          <p className="text-xs leading-relaxed text-slate-400">
+          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
             Nhấn <strong>Phân tích từng bước</strong> để theo dõi Python chạy
             qua từng dòng lệnh, xem giá trị biến thay đổi và ngăn xếp lời gọi
             hàm (tối đa 1.000 bước an toàn).
@@ -75,7 +75,7 @@ export function StepVisualizerPanel({
         {traceResult?.error && <ViErrorCard error={traceResult.error} />}
 
         {traceResult?.truncated && (
-          <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-200">
+          <div className="rounded-lg border border-[var(--accent-amber)]/45 bg-[var(--accent-amber-soft)] p-2.5 text-xs text-[var(--text-primary)]">
             Đã chạm giới hạn an toàn 1.000 bước theo dõi. Các bước sau được cắt
             để giữ giao diện mượt mà.
           </div>
@@ -83,9 +83,9 @@ export function StepVisualizerPanel({
 
         {currentStep && (
           <>
-            <div className="space-y-2 rounded-lg border border-slate-800 bg-slate-950/80 p-3">
+            <div className="space-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-mono font-semibold text-violet-300">
+                <span className="font-mono font-semibold text-[var(--accent-primary)]">
                   Bước {currentStep.step} / {steps.length} • Dòng{' '}
                   {currentStep.line} ({currentStep.event})
                 </span>
@@ -97,14 +97,14 @@ export function StepVisualizerPanel({
                       setIsAutoPlaying(false);
                       setStepIndex((prev) => Math.max(0, prev - 1));
                     }}
-                    className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs text-slate-200 disabled:opacity-35"
+                    className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs text-[var(--text-primary)] disabled:opacity-35"
                   >
                     ← Lùi
                   </button>
                   <button
                     type="button"
                     onClick={() => setIsAutoPlaying((p) => !p)}
-                    className="rounded border border-violet-500/40 bg-violet-500/15 px-2.5 py-0.5 text-xs font-medium text-violet-200"
+                    className="rounded border border-[var(--accent-primary)]/40 bg-[var(--accent-primary-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--accent-primary)]"
                   >
                     {isAutoPlaying ? 'Tạm dừng' : 'Tự chạy'}
                   </button>
@@ -117,7 +117,7 @@ export function StepVisualizerPanel({
                         Math.min(steps.length - 1, prev + 1),
                       );
                     }}
-                    className="rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs text-slate-200 disabled:opacity-35"
+                    className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-xs text-[var(--text-primary)] disabled:opacity-35"
                   >
                     Tiến →
                   </button>
@@ -135,13 +135,13 @@ export function StepVisualizerPanel({
                   setIsAutoPlaying(false);
                   setStepIndex(Number(e.target.value));
                 }}
-                className="w-full accent-violet-500"
+                className="w-full accent-[var(--accent-primary-solid)]"
               />
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">
-              <div className="rounded-lg border border-slate-800 bg-slate-950 p-3">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-code)] p-3">
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                   Dòng đang thực thi
                 </p>
                 <div className="max-h-44 overflow-y-auto font-mono text-xs">
@@ -153,14 +153,16 @@ export function StepVisualizerPanel({
                         key={lineNo}
                         className={`flex gap-2 rounded px-1.5 py-0.5 ${
                           isCurrent
-                            ? 'bg-violet-500/25 text-white font-semibold'
-                            : 'text-slate-400'
+                            ? 'bg-[var(--accent-primary-soft)] font-semibold text-[var(--text-primary)]'
+                            : 'text-[var(--text-secondary)]'
                         }`}
                       >
-                        <span className="w-6 shrink-0 text-right text-slate-600">
+                        <span className="w-6 shrink-0 text-right text-[var(--text-muted)]">
                           {lineNo}
                         </span>
-                        <span className="whitespace-pre">{lineText || ' '}</span>
+                        <span className="whitespace-pre-wrap break-words">
+                          {lineText || ' '}
+                        </span>
                       </div>
                     );
                   })}
@@ -168,15 +170,15 @@ export function StepVisualizerPanel({
               </div>
 
               <div className="space-y-3">
-                <div className="rounded-lg border border-slate-800 bg-slate-950 p-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     Ngăn xếp lời gọi hàm (Call Stack)
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
                     {currentStep.callStack.map((frame, i) => (
                       <span
                         key={`${frame}-${i}`}
-                        className="rounded bg-sky-500/15 px-2 py-0.5 font-mono text-[11px] text-sky-300 ring-1 ring-sky-500/30"
+                        className="rounded bg-[var(--accent-primary-soft)] px-2 py-0.5 font-mono text-[11px] text-[var(--accent-primary)]"
                       >
                         {frame}
                       </span>
@@ -184,23 +186,26 @@ export function StepVisualizerPanel({
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-slate-800 bg-slate-950 p-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     Biến cục bộ / toàn cục
                   </p>
                   {Object.keys(currentStep.locals).length === 0 ? (
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-[var(--text-muted)]">
                       Chưa có biến nào được gán ở bước này.
                     </p>
                   ) : (
                     <table className="mt-1.5 w-full font-mono text-xs">
                       <tbody>
                         {Object.entries(currentStep.locals).map(([k, v]) => (
-                          <tr key={k} className="border-t border-slate-800/80">
-                            <td className="py-1 pr-2 font-semibold text-emerald-300">
+                          <tr
+                            key={k}
+                            className="border-t border-[var(--border-subtle)]"
+                          >
+                            <td className="py-1 pr-2 font-semibold text-[var(--accent-success)]">
                               {k}
                             </td>
-                            <td className="py-1 text-slate-200 break-all">
+                            <td className="py-1 break-all text-[var(--text-primary)]">
                               {v}
                             </td>
                           </tr>
@@ -212,11 +217,11 @@ export function StepVisualizerPanel({
               </div>
             </div>
 
-            <div className="rounded-lg border border-slate-800 bg-slate-950 p-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                 Đầu ra stdout tích lũy đến bước {currentStep.step}
               </p>
-              <pre className="mt-1.5 max-h-28 overflow-y-auto font-mono text-xs whitespace-pre-wrap text-slate-200">
+              <pre className="mt-1.5 max-h-28 overflow-y-auto font-mono text-xs whitespace-pre-wrap text-[var(--text-primary)]">
                 {currentStep.stdout || '(Chưa có nội dung in ra)'}
               </pre>
             </div>

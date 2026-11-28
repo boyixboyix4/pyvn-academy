@@ -17,7 +17,6 @@ interface ParsonsBlockItem {
 
 function deterministicShuffle<T>(items: T[]): T[] {
   if (items.length <= 1) return [...items];
-  // Rotate & interleave deterministically so initial order never accidentally matches solved order
   const copy = [...items];
   const half = Math.ceil(copy.length / 2);
   const firstHalf = copy.slice(0, half).reverse();
@@ -161,23 +160,23 @@ export function ParsonsPanel({
     <div data-testid="parsons-panel" className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <span className="rounded bg-violet-500/15 px-2 py-0.5 text-[11px] font-semibold text-violet-300 ring-1 ring-violet-500/30">
+          <span className="rounded bg-[var(--accent-primary-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-primary)]">
             {hasFadedBlanks
               ? 'Tầng 2 — Faded Parsons (Xếp khối & điền khuyết)'
               : 'Tầng 2 — Xếp khối Parsons'}
           </span>
-          <p className="mt-2 text-sm leading-relaxed text-slate-200">
+          <p className="mt-2 text-sm leading-relaxed text-[var(--text-primary)]">
             {task.promptVi}
           </p>
         </div>
         {passed && (
-          <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-300 ring-1 ring-emerald-500/40">
+          <span className="rounded-full bg-[var(--accent-success-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent-success)]">
             Đã hoàn thành
           </span>
         )}
       </div>
 
-      <p className="text-xs text-slate-400">
+      <p className="text-xs text-[var(--text-secondary)]">
         Kéo-thả các thẻ mã (hoặc dùng nút ↑ / ↓) để sắp xếp đúng thứ tự thực
         thi:
       </p>
@@ -204,18 +203,18 @@ export function ParsonsPanel({
               data-testid={`parsons-block-${idx}`}
               className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 transition ${
                 dragIndex === idx
-                  ? 'border-sky-400 bg-sky-500/15 opacity-75'
-                  : 'border-slate-700 bg-slate-900/90 hover:border-slate-500'
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)] opacity-80'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-strong)]'
               }`}
             >
               <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                <span className="cursor-grab font-mono text-xs text-slate-500 select-none">
+                <span className="cursor-grab font-mono text-xs text-[var(--text-muted)] select-none">
                   ⋮⋮
                 </span>
-                <span className="w-5 shrink-0 font-mono text-xs text-slate-500">
+                <span className="w-5 shrink-0 font-mono text-xs text-[var(--text-muted)]">
                   {idx + 1}.
                 </span>
-                <div className="min-w-0 flex-1 font-mono text-xs text-emerald-200">
+                <div className="min-w-0 flex-1 font-mono text-xs text-[var(--text-primary)]">
                   {fadedBlankAnswer !== undefined ? (
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span>{item.text.replace(fadedBlankAnswer, '')}</span>
@@ -230,11 +229,11 @@ export function ParsonsPanel({
                           }))
                         }
                         placeholder="Điền phần thiếu..."
-                        className="w-36 rounded border border-violet-500/50 bg-slate-950 px-2 py-0.5 font-mono text-xs text-white focus:border-violet-400 focus:outline-none"
+                        className="w-36 rounded border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                       />
                     </div>
                   ) : (
-                    <span className="break-all whitespace-pre-wrap">
+                    <span className="break-words whitespace-pre-wrap">
                       {item.text}
                     </span>
                   )}
@@ -247,7 +246,7 @@ export function ParsonsPanel({
                   aria-label={`Di chuyển dòng ${idx + 1} lên`}
                   disabled={idx === 0}
                   onClick={() => moveItem(idx, idx - 1)}
-                  className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-xs text-slate-200 hover:bg-slate-700 disabled:opacity-30"
+                  className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-30"
                 >
                   ↑
                 </button>
@@ -256,7 +255,7 @@ export function ParsonsPanel({
                   aria-label={`Di chuyển dòng ${idx + 1} xuống`}
                   disabled={idx === orderedItems.length - 1}
                   onClick={() => moveItem(idx, idx + 1)}
-                  className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-xs text-slate-200 hover:bg-slate-700 disabled:opacity-30"
+                  className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-30"
                 >
                   ↓
                 </button>
@@ -272,14 +271,14 @@ export function ParsonsPanel({
             type="button"
             data-testid="parsons-check-btn"
             onClick={handleCheck}
-            className="rounded-lg bg-violet-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-violet-500"
+            className="rounded-lg bg-[var(--accent-primary-solid)] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:opacity-90"
           >
             Kiểm tra thứ tự
           </button>
           <button
             type="button"
             onClick={handleReset}
-            className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
+            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
           >
             Xáo trộn lại
           </button>
@@ -289,7 +288,7 @@ export function ParsonsPanel({
           type="button"
           data-testid="switch-to-free-code-btn"
           onClick={onSwitchToFreeCode}
-          className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+          className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-success)] transition hover:border-[var(--accent-success)]"
         >
           Chuyển sang tự gõ mã →
         </button>
@@ -300,8 +299,8 @@ export function ParsonsPanel({
           data-testid="parsons-feedback"
           className={`rounded-lg border p-3 text-xs leading-relaxed ${
             feedback.ok
-              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
-              : 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+              ? 'border-[var(--accent-success)]/45 bg-[var(--accent-success-soft)] text-[var(--text-primary)]'
+              : 'border-[var(--accent-amber)]/45 bg-[var(--accent-amber-soft)] text-[var(--text-primary)]'
           }`}
         >
           {feedback.messageVi}

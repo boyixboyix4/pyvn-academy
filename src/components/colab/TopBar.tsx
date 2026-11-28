@@ -1,0 +1,368 @@
+import { useEffect, useRef, useState } from 'react';
+import type { ThemeMode } from '../../hooks/useTheme';
+import type { LessonSpec } from '../../types/lesson';
+import {
+  getSwPrecacheState,
+  subscribeSwPrecache,
+  type SwPrecacheState,
+} from '../../utils/serviceWorker';
+
+export type AppView = 'lesson' | 'dashboard' | 'playground';
+
+export interface TopBarProps {
+  view: AppView;
+  onSelectView: (view: AppView) => void;
+  activeLesson: LessonSpec | null;
+  activeModuleTitle: string;
+  activeIndex: number;
+  totalLessons: number;
+  hasPrev: boolean;
+  hasNext: boolean;
+  onPrevLesson: () => void;
+  onNextLesson: () => void;
+  onOpenOutline: () => void;
+  onOpenCommandPalette: () => void;
+  theme: ThemeMode;
+  onToggleTheme: (origin: { x: number; y: number }) => void;
+  isCrossOriginIsolated: boolean;
+}
+
+export function TopBar({
+  view,
+  onSelectView,
+  activeLesson,
+  activeModuleTitle,
+  activeIndex,
+  totalLessons,
+  hasPrev,
+  hasNext,
+  onPrevLesson,
+  onNextLesson,
+  onOpenOutline,
+  onOpenCommandPalette,
+  theme,
+  onToggleTheme,
+  isCrossOriginIsolated,
+}: TopBarProps) {
+  const [cacheState, setCacheState] = useState<SwPrecacheState>(() =>
+    getSwPrecacheState(),
+  );
+  const [statusPopoverOpen, setStatusPopoverOpen] = useState(false);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    return subscribeSwPrecache(setCacheState);
+  }, []);
+
+  useEffect(() => {
+    if (!statusPopoverOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        popoverRef.current &&
+        !popoverRef.current.contains(e.target as Node)
+      ) {
+        setStatusPopoverOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [statusPopoverOpen]);
+
+  const cachePercent =
+    cacheState.total > 0
+      ? Math.min(100, Math.round((cacheState.loaded / cacheState.total) * 100))
+      : 0;
+
+  const shortModuleCode = activeModuleTitle.split('.')[0] ?? 'M1';
+
+  return (
+    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 sm:px-4">
+      {/* Left: Colab Brand + 3 Main Navs */}
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[var(--accent-colab-soft)] font-mono text-xs font-bold text-[var(--accent-colab)] ring-1 ring-[var(--accent-colab)]/35"
+          >
+            Py
+          </span>
+          <span className="hidden text-sm font-semibold tracking-tight text-[var(--text-primary)] lg:inline">
+            PyVN Academy
+          </span>
+        </div>
+
+        <nav
+          aria-label="Chuyển chế độ học"
+          className="flex items-center gap-0.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5 text-[11px] sm:text-xs"
+        >
+          <button
+            type="button"
+            data-testid="nav-lesson-btn"
+            onClick={() => onSelectView('lesson')}
+            className={`whitespace-nowrap rounded-md px-1.5 py-1 font-medium transition sm:px-2.5 ${
+              view === 'lesson'
+                ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            Học bài
+          </button>
+          <button
+            type="button"
+            data-testid="nav-dashboard-btn"
+            onClick={() => onSelectView('dashboard')}
+            className={`whitespace-nowrap rounded-md px-1.5 py-1 font-medium transition sm:px-2.5 ${
+              view === 'dashboard'
+                ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <span className="hidden sm:inline">Tổng quan tiến độ</span>
+            <span className="sm:hidden">Tiến độ</span>
+          </button>
+          <button
+            type="button"
+            data-testid="nav-playground-btn"
+            onClick={() => onSelectView('playground')}
+            className={`whitespace-nowrap rounded-md px-1.5 py-1 font-medium transition sm:px-2.5 ${
+              view === 'playground'
+                ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            Playground
+          </button>
+        </nav>
+      </div>
+
+      {/* Center: Lesson Breadcrumb + Prev/Next */}
+      {view === 'lesson' && activeLesson && (
+        <div className="hidden min-w-0 flex-1 items-center justify-center gap-1.5 md:flex">
+          <button
+            type="button"
+            data-testid="topbar-breadcrumb-btn"
+            onClick={onOpenOutline}
+            title="Mở mục lục 76 bài học"
+            className="flex min-w-0 max-w-md items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs transition hover:border-[var(--border-strong)]"
+          >
+            <span className="shrink-0 font-mono font-semibold text-[var(--accent-colab)]">
+              {shortModuleCode}
+            </span>
+            <span className="text-[var(--text-muted)]">/</span>
+            <span className="truncate font-medium text-[var(--text-primary)]">
+              {activeLesson.titleVi}
+            </span>
+            <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">
+              ({activeIndex + 1}/{totalLessons})
+            </span>
+          </button>
+
+          <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              aria-label="Bài trước"
+              title="Bài trước"
+              disabled={!hasPrev}
+              onClick={onPrevLesson}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-35"
+            >
+              ←
+            </button>
+            <button
+              type="button"
+              aria-label="Bài tiếp theo"
+              title="Bài tiếp theo"
+              disabled={!hasNext}
+              onClick={onNextLesson}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-35"
+            >
+              →
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Right: Command Palette, Theme Toggle, Colab RAM/Disk-style Status */}
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          data-testid="command-palette-trigger"
+          onClick={onOpenCommandPalette}
+          title="Tìm nhanh bài học & lệnh (Ctrl+K)"
+          className="flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-xs text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            fill="none"
+            className="h-3.5 w-3.5"
+          >
+            <path
+              d="M8.75 15a6.25 6.25 0 1 1 0-12.5 6.25 6.25 0 0 1 0 12.5Zm4.5-1.75 3.75 3.75"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+            />
+          </svg>
+          <span className="hidden lg:inline">Tìm nhanh</span>
+          <kbd className="hidden rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 py-0.2 font-mono text-[10px] text-[var(--text-muted)] sm:inline">
+            Ctrl+K
+          </kbd>
+        </button>
+
+        <button
+          type="button"
+          data-testid="theme-toggle-btn"
+          aria-label={
+            theme === 'dark'
+              ? 'Chuyển sang giao diện Sáng (Colab Light)'
+              : 'Chuyển sang giao diện Tối (Colab Dark)'
+          }
+          title={
+            theme === 'dark'
+              ? 'Đổi sang chế độ Sáng (Alt+T)'
+              : 'Đổi sang chế độ Tối (Alt+T)'
+          }
+          onClick={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const x = e.clientX || rect.left + rect.width / 2;
+            const y = e.clientY || rect.top + rect.height / 2;
+            onToggleTheme({ x, y });
+          }}
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+        >
+          {theme === 'dark' ? (
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              fill="none"
+              className="h-4 w-4 text-[var(--accent-colab)]"
+            >
+              <circle
+                cx="10"
+                cy="10"
+                r="3.5"
+                stroke="currentColor"
+                strokeWidth="1.6"
+              />
+              <path
+                d="M10 2.2v1.8M10 16v1.8M3.8 3.8l1.3 1.3M14.9 14.9l1.3 1.3M2.2 10H4M16 10h1.8M3.8 16.2l1.3-1.3M14.9 5.1l1.3-1.3"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+          ) : (
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              fill="none"
+              className="h-4 w-4 text-[var(--accent-primary)]"
+            >
+              <path
+                d="M15.8 12.6A6.5 6.5 0 0 1 7.4 4.2a6.5 6.5 0 1 0 8.4 8.4Z"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              />
+            </svg>
+          )}
+        </button>
+
+        {/* Colab RAM/Disk-style combined COOP/COEP + Pyodide Cache indicator */}
+        <div ref={popoverRef} className="relative">
+          <button
+            type="button"
+            data-testid="colab-status-pill"
+            onClick={() => setStatusPopoverOpen((prev) => !prev)}
+            title="Trạng thái môi trường Pyodide 3.14 & COOP/COEP"
+            className="flex items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)]"
+          >
+            <span
+              className={`h-2 w-2 rounded-full ${
+                isCrossOriginIsolated
+                  ? 'bg-[var(--accent-success)]'
+                  : 'bg-[var(--accent-amber)]'
+              }`}
+            />
+            <span
+              data-testid="isolation-badge"
+              className="font-mono text-[11px] text-[var(--text-primary)]"
+            >
+              <span className="hidden xl:inline">
+                {isCrossOriginIsolated
+                  ? 'COOP/COEP: Đã bật'
+                  : 'COOP/COEP: Dự phòng'}
+              </span>
+              <span className="xl:hidden">Py 3.14</span>
+            </span>
+            {cacheState.phase === 'caching' && (
+              <span className="font-mono text-[10px] text-[var(--accent-primary)]">
+                {cachePercent}%
+              </span>
+            )}
+            {cacheState.phase === 'ready' && (
+              <span className="hidden text-[10px] text-[var(--accent-success)] sm:inline">
+                • Đệm 100%
+              </span>
+            )}
+          </button>
+
+          {statusPopoverOpen && (
+            <div
+              role="dialog"
+              aria-label="Chi tiết trạng thái Runtime Python 3.14"
+              className="absolute right-0 top-9 z-50 w-72 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3 text-xs shadow-xl"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-[var(--text-primary)]">
+                  Runtime Pyodide 3.14 (WASM)
+                </span>
+                <span
+                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                    isCrossOriginIsolated
+                      ? 'bg-[var(--accent-success-soft)] text-[var(--accent-success)]'
+                      : 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
+                  }`}
+                >
+                  {isCrossOriginIsolated ? 'COOP/COEP ON' : 'FALLBACK'}
+                </span>
+              </div>
+
+              <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                {isCrossOriginIsolated
+                  ? 'Cross-Origin Isolation đang bật: input() tiếng Việt tương tác thời gian thực và dừng vòng lặp tức thì qua SharedArrayBuffer.'
+                  : 'Chưa bật Cross-Origin Isolation: đang sử dụng hộp nhập stdin chuẩn bị sẵn.'}
+              </p>
+
+              <div className="mt-2.5 border-t border-[var(--border-subtle)] pt-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-[var(--text-secondary)]">
+                    Lưu đệm ngoại tuyến (Service Worker)
+                  </span>
+                  <span className="font-mono font-semibold text-[var(--text-primary)]">
+                    {cacheState.phase === 'ready'
+                      ? '100%'
+                      : cacheState.phase === 'caching'
+                        ? `${cachePercent}%`
+                        : cacheState.phase === 'error'
+                          ? 'Bỏ qua'
+                          : 'Đang kiểm tra'}
+                  </span>
+                </div>
+                {cacheState.phase === 'caching' && (
+                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-inset)]">
+                    <div
+                      className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-300"
+                      style={{ width: `${cachePercent}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}

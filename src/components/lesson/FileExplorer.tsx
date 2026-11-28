@@ -43,7 +43,7 @@ export function FileExplorer({
   return (
     <div
       data-testid="file-explorer"
-      className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/70 px-3 py-2"
+      className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2"
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <span
@@ -52,7 +52,7 @@ export function FileExplorer({
               ? 'Hệ tệp bền vững IndexedDB (IDBFS)'
               : 'Hệ tệp bộ nhớ tạm (MEMFS)'
           }
-          className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-slate-400"
+          className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-[var(--text-muted)]"
         >
           {vfsMode === 'idbfs' ? 'IDBFS' : 'MEMFS'}
         </span>
@@ -64,8 +64,8 @@ export function FileExplorer({
               key={name}
               className={`flex items-center rounded-md border text-xs ${
                 isActive
-                  ? 'border-sky-500/60 bg-sky-500/15 text-sky-200'
-                  : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                  ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
               }`}
             >
               <button
@@ -80,7 +80,7 @@ export function FileExplorer({
                   type="button"
                   aria-label={`Xóa tệp ${name}`}
                   onClick={() => onDeleteFile(name)}
-                  className="pr-2 text-slate-500 hover:text-rose-400"
+                  className="pr-2 text-[var(--text-muted)] hover:text-[var(--accent-danger)]"
                 >
                   ×
                 </button>
@@ -97,11 +97,11 @@ export function FileExplorer({
               onChange={(e) => setDraftName(e.target.value)}
               placeholder="utils.py"
               autoFocus
-              className="w-28 rounded border border-sky-500/50 bg-slate-900 px-2 py-0.5 font-mono text-xs text-white focus:outline-none"
+              className="w-28 rounded border border-[var(--accent-primary)]/60 bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-xs text-[var(--text-primary)] focus:outline-none"
             />
             <button
               type="submit"
-              className="rounded bg-sky-600 px-2 py-0.5 text-xs font-medium text-white"
+              className="rounded bg-[var(--accent-primary-solid)] px-2 py-0.5 text-xs font-medium text-white"
             >
               Tạo
             </button>
@@ -111,7 +111,7 @@ export function FileExplorer({
                 setCreating(false);
                 setDraftName('');
               }}
-              className="rounded bg-slate-800 px-1.5 py-0.5 text-xs text-slate-400"
+              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-xs text-[var(--text-secondary)]"
             >
               Hủy
             </button>
@@ -120,7 +120,7 @@ export function FileExplorer({
           <button
             type="button"
             onClick={() => setCreating(true)}
-            className="rounded-md border border-dashed border-slate-700 px-2 py-1 text-xs text-slate-400 transition hover:border-slate-500 hover:text-slate-200"
+            className="rounded-md border border-dashed border-[var(--border-strong)] px-2 py-1 text-xs text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
           >
             + Tệp mới
           </button>
@@ -131,7 +131,7 @@ export function FileExplorer({
         type="button"
         data-testid="reset-code-btn"
         onClick={onResetFiles}
-        className="rounded border border-slate-700/80 bg-slate-900 px-2 py-1 text-xs text-slate-300 transition hover:border-amber-500/50 hover:text-amber-300"
+        className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
       >
         Khôi phục mã gốc
       </button>

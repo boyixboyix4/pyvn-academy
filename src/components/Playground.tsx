@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { m01L01IntroPrint } from '../content/modules/m01-basics';
+import type { ThemeMode } from '../hooks/useTheme';
 import { usePythonRunner } from '../hooks/usePythonRunner';
 import { CodeEditor } from './CodeEditor';
 import { TerminalPanel } from './TerminalPanel';
@@ -47,7 +48,11 @@ while True:
   },
 ];
 
-export function Playground() {
+export interface PlaygroundProps {
+  theme?: ThemeMode;
+}
+
+export function Playground({ theme = 'dark' }: PlaygroundProps) {
   const [activePresetId, setActivePresetId] = useState<string>(
     PRESETS[0]?.id ?? 'm01-l01',
   );
@@ -74,13 +79,10 @@ export function Playground() {
   };
 
   return (
-    <section
-      aria-label="Python 3.14 Playground"
-      className="space-y-4"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-3 sm:px-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-slate-400">
+    <section aria-label="Python 3.14 Playground" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-medium text-[var(--text-secondary)]">
             Kịch bản mẫu:
           </span>
           {PRESETS.map((preset) => (
@@ -92,7 +94,11 @@ export function Playground() {
                 setCode(preset.code);
               }}
               disabled={runner.isRunning}
-              className="rounded-md border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-sky-500/60 hover:text-white disabled:opacity-50"
+              className={`rounded-md border px-2.5 py-1 text-xs font-medium transition disabled:opacity-50 ${
+                activePresetId === preset.id
+                  ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
             >
               {preset.label}
             </button>
@@ -105,7 +111,7 @@ export function Playground() {
             data-testid="playground-reset-btn"
             onClick={handleResetPreset}
             disabled={runner.isRunning}
-            className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-amber-500/50 hover:text-amber-300 disabled:opacity-40"
+            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-40"
           >
             Khôi phục mã gốc
           </button>
@@ -115,16 +121,21 @@ export function Playground() {
             title="Chạy mã Python (Ctrl + Enter)"
             onClick={handleRun}
             disabled={runner.status !== 'ready' || runner.isRunning}
-            className="rounded-lg bg-emerald-600 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary-solid)] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
           >
-            {runner.isRunning ? 'Đang chạy...' : 'Chạy mã (Ctrl+↵)'}
+            <span>▶</span>
+            <span>{runner.isRunning ? 'Đang chạy...' : 'Chạy thử (Ctrl+↵)'}</span>
           </button>
           <button
             type="button"
             data-testid="stop-button"
             onClick={runner.stopExecution}
             disabled={!runner.isRunning}
-            className="rounded-lg bg-rose-600 px-4 py-1.5 text-sm font-semibold text-white transition hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-40"
+            className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:opacity-35 ${
+              runner.isRunning
+                ? 'border-[var(--accent-danger-solid)] bg-[var(--accent-danger-solid)] text-white'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]'
+            }`}
           >
             Dừng
           </button>
@@ -132,20 +143,21 @@ export function Playground() {
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col rounded-xl border border-slate-800 bg-slate-900/80">
-          <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2.5">
-            <span className="font-mono text-xs font-semibold text-slate-300">
+        <div className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+          <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2">
+            <span className="font-mono text-xs font-semibold text-[var(--text-primary)]">
               main.py
             </span>
-            <span className="text-xs text-slate-400">
+            <span className="text-xs text-[var(--text-secondary)]">
               CodeMirror 6 • Python 3.14
             </span>
           </div>
-          <div className="h-[280px] flex-1 sm:h-[340px]">
+          <div className="h-[300px] flex-1 sm:h-[360px]">
             <CodeEditor
               value={code}
               onChange={setCode}
               onRunShortcut={handleRun}
+              theme={theme}
             />
           </div>
         </div>

@@ -25,23 +25,25 @@ export function TestResultsPanel({
   return (
     <div
       data-testid="test-results-panel"
-      className="space-y-3 rounded-xl border border-slate-800 bg-slate-950/60 p-4"
+      className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+        <h4 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
           Bộ kiểm thử tự động ({publicTests.length} công khai /{' '}
           {hiddenTests.length} ẩn)
         </h4>
         {isGrading && (
-          <span className="text-xs text-sky-300">Đang chấm bài...</span>
+          <span className="text-xs text-[var(--accent-primary)]">
+            Đang chấm bài...
+          </span>
         )}
         {gradeResult && !isGrading && (
           <span
             data-testid="grade-summary-badge"
-            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ${
+            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
               gradeResult.passed
-                ? 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/40'
-                : 'bg-rose-500/15 text-rose-300 ring-rose-500/40'
+                ? 'bg-[var(--accent-success-soft)] text-[var(--accent-success)]'
+                : 'bg-[var(--accent-danger-soft)] text-[var(--accent-danger)]'
             }`}
           >
             {gradeResult.passed
@@ -52,8 +54,10 @@ export function TestResultsPanel({
       </div>
 
       {gradeResult && gradeResult.astErrors.length > 0 && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-200">
-          <p className="font-semibold">Yêu cầu cấu trúc mã (AST):</p>
+        <div className="rounded-lg border border-[var(--accent-danger)]/40 bg-[var(--accent-danger-soft)] p-3 text-xs text-[var(--text-primary)]">
+          <p className="font-semibold text-[var(--accent-danger)]">
+            Yêu cầu cấu trúc mã (AST):
+          </p>
           <ul className="mt-1 list-disc space-y-1 pl-4">
             {gradeResult.astErrors.map((err, idx) => (
               <li key={idx}>{err}</li>
@@ -66,16 +70,16 @@ export function TestResultsPanel({
         {publicTests.map((tc) => {
           const outcome = resultMap.get(tc.id);
           const statusStyle = !outcome
-            ? 'border-slate-800 bg-slate-900/60'
+            ? 'border-[var(--border-subtle)] bg-[var(--bg-canvas)]'
             : outcome.passed
-              ? 'border-emerald-500/40 bg-emerald-500/10'
-              : 'border-rose-500/40 bg-rose-500/10';
+              ? 'border-[var(--accent-success)]/45 bg-[var(--accent-success-soft)]'
+              : 'border-[var(--accent-danger)]/45 bg-[var(--accent-danger-soft)]';
           const icon = !outcome ? '○' : outcome.passed ? '✔' : '✘';
           const iconColor = !outcome
-            ? 'text-slate-500'
+            ? 'text-[var(--text-muted)]'
             : outcome.passed
-              ? 'text-emerald-400'
-              : 'text-rose-400';
+              ? 'text-[var(--accent-success)]'
+              : 'text-[var(--accent-danger)]';
 
           return (
             <div
@@ -86,11 +90,13 @@ export function TestResultsPanel({
               <div className="flex items-start gap-2">
                 <span className={`font-bold ${iconColor}`}>{icon}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium text-slate-200">
+                  <p className="font-medium text-[var(--text-primary)]">
                     {tc.descriptionVi}
                   </p>
                   {outcome && !outcome.passed && (
-                    <p className="mt-1 text-rose-300">{outcome.messageVi}</p>
+                    <p className="mt-1 text-[var(--accent-danger)]">
+                      {outcome.messageVi}
+                    </p>
                   )}
                 </div>
               </div>
@@ -99,8 +105,8 @@ export function TestResultsPanel({
         })}
 
         {hiddenTests.length > 0 && (
-          <div className="rounded-lg border border-slate-800 bg-slate-900/40 p-2.5 text-xs text-slate-400">
-            <span className="font-medium text-slate-300">
+          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-2.5 text-xs text-[var(--text-secondary)]">
+            <span className="font-medium text-[var(--text-primary)]">
               Kiểm thử ẩn ({hiddenTests.length}):
             </span>{' '}
             {gradeResult
@@ -111,8 +117,10 @@ export function TestResultsPanel({
       </div>
 
       {gradeResult && gradeResult.pep8Warnings.length > 0 && (
-        <div className="rounded-lg border border-sky-500/30 bg-sky-500/10 p-3 text-xs text-sky-200">
-          <p className="font-semibold">Góp ý mã sạch (PEP 8):</p>
+        <div className="rounded-lg border border-[var(--accent-primary)]/35 bg-[var(--accent-primary-soft)] p-3 text-xs text-[var(--text-primary)]">
+          <p className="font-semibold text-[var(--accent-primary)]">
+            Góp ý mã sạch (PEP 8):
+          </p>
           <ul className="mt-1 list-disc space-y-1 pl-4">
             {gradeResult.pep8Warnings.map((warn, idx) => (
               <li key={idx}>{warn}</li>
