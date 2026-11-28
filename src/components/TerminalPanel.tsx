@@ -31,16 +31,19 @@ export function TerminalPanel({
   onClear,
 }: TerminalPanelProps) {
   const [stdinDraft, setStdinDraft] = useState('');
-  const outputEndRef = useRef<HTMLDivElement | null>(null);
+  const outputContainerRef = useRef<HTMLDivElement | null>(null);
   const stdinInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    outputEndRef.current?.scrollIntoView({ behavior: 'auto' });
+    const container = outputContainerRef.current;
+    if (container && (outputs.length > 0 || waitingForInput)) {
+      container.scrollTop = container.scrollHeight;
+    }
   }, [outputs, waitingForInput]);
 
   useEffect(() => {
     if (waitingForInput) {
-      stdinInputRef.current?.focus();
+      stdinInputRef.current?.focus({ preventScroll: true });
     }
   }, [waitingForInput]);
 
@@ -113,8 +116,9 @@ export function TerminalPanel({
       )}
 
       <div
+        ref={outputContainerRef}
         data-testid="terminal-output"
-        className="flex-1 overflow-y-auto p-4 font-mono text-sm leading-relaxed whitespace-pre-wrap"
+        className="max-h-[380px] flex-1 overflow-y-auto p-4 font-mono text-sm leading-relaxed whitespace-pre-wrap"
       >
         {outputs.length === 0 ? (
           <p className="text-slate-500">
@@ -139,7 +143,6 @@ export function TerminalPanel({
             );
           })
         )}
-        <div ref={outputEndRef} />
       </div>
 
       {waitingForInput && (

@@ -120,4 +120,18 @@ describe('App, Giao diện học 4 tầng & Trang Tổng quan tiến độ (Giai
       });
     }
   });
+
+  it('không gọi scrollIntoView làm tụt trang khi chuyển học phần, tab bài học, xóa màn hình hay chuyển Playground', () => {
+    const scrollIntoViewSpy = vi.spyOn(Element.prototype, 'scrollIntoView');
+
+    render(<App />);
+
+    fireEvent.click(screen.getByTestId('module-tab-m02-conditionals'));
+    fireEvent.click(screen.getByTestId('tab-parsons'));
+    fireEvent.click(screen.getByTestId('tab-challenge'));
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa màn hình' }));
+    fireEvent.click(screen.getByTestId('nav-playground-btn'));
+
+    expect(scrollIntoViewSpy).not.toHaveBeenCalled();
+  });
 });
