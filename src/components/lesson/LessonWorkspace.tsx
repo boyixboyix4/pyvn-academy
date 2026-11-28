@@ -1,4 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  getShortcutLabel,
+  isMacPlatform,
+  type LessonShortcutAction,
+} from '../../config/shortcuts';
 import type { ThemeMode } from '../../hooks/useTheme';
 import type { LayoutMode } from '../../hooks/useWorkspacePrefs';
 import { usePythonRunner } from '../../hooks/usePythonRunner';
@@ -39,7 +44,7 @@ export interface LessonWorkspaceProps {
   onSuggestLayoutForTier: (tier: 'concept' | 'parsons' | 'challenge') => void;
   filesDrawerOpen: boolean;
   onCloseFilesDrawer: () => void;
-  variablesSignal: number;
+  shortcutAction?: { type: LessonShortcutAction; nonce: number } | null;
 }
 
 type LeftTierTab = 'concept' | 'parsons' | 'challenge';
@@ -56,7 +61,7 @@ export function LessonWorkspace({
   onSuggestLayoutForTier,
   filesDrawerOpen,
   onCloseFilesDrawer,
-  variablesSignal,
+  shortcutAction,
 }: LessonWorkspaceProps) {
   const [progress, setProgress] = useState<LessonProgress>(() =>
     loadLessonProgress(lesson.id, lesson.codingChallenge.starterFiles),
@@ -74,7 +79,18 @@ export function LessonWorkspace({
   const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
   const lastAudioSignatureRef = useRef<string>('');
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
-  const prevVariablesSignalRef = useRef<number>(variablesSignal);
+  const lastHandledNonceRef = useRef<number>(0);
+
+  const isMac = useMemo(() => isMacPlatform(), []);
+  const runShortcut = getShortcutLabel('run', isMac);
+  const gradeShortcut = getShortcutLabel('grade', isMac);
+  const traceShortcut = getShortcutLabel('trace', isMac);
+  const stopShortcut = getShortcutLabel('stop', isMac);
+  const layoutShortcut = getShortcutLabel('toggleLayout', isMac);
+  const tier1Shortcut = getShortcutLabel('tierConcept', isMac);
+  const tier2Shortcut = getShortcutLabel('tierParsons', isMac);
+  const tier3Shortcut = getShortcutLabel('tierChallenge', isMac);
+  const resetShortcut = getShortcutLabel('resetFiles', isMac);
 
   const runner = usePythonRunner();
 
@@ -134,25 +150,112 @@ export function LessonWorkspace({
   const mainPyCode = progress.savedFiles['main.py'] ?? '';
   const isBusy = runner.isRunning || runner.isGrading || runner.isTracing;
 
-  // Trigger Variables (sys.settrace) when user clicks {x} on Left Icon Rail
+  // Handle global shortcut actions dispatched from App.tsx or GuideHub
   useEffect(() => {
-    if (variablesSignal === prevVariablesSignalRef.current) return;
-    prevVariablesSignalRef.current = variablesSignal;
-    setActiveOutputTab('visualizer');
-    if (
-      runner.traceResult === null &&
-      runner.status === 'ready' &&
-      !isBusy
-    ) {
-      const firstStdin = lesson.codingChallenge.testCases[0]?.stdinLines ?? [];
-      runner.traceCode(mainPyCode, firstStdin);
+    if (!shortcutAction || shortcutAction.nonce === lastHandledNonceRef.current) {
+      return;
+    }
+    lastHandledNonceRef.current = shortcutAction.nonce;
+
+    switch (shortcutAction.type) {
+      case 'run': {
+        if (runner.status === 'ready' && !isBusy) {
+          setActiveOutputTab('terminal');
+          const preloadedLines = preloadedStdinText
+            .split(/\r?\n/)
+            .filter((line) => line.length > 0);
+          runner.runCode(mainPyCode, {
+            preloadedStdinLines: preloadedLines,
+            files: progress.savedFiles,
+            vfsMode,
+          });
+        }
+        break;
+      }
+      case 'grade': {
+        setActiveTier('challenge');
+        onSuggestLayoutForTier('challenge');
+        if (runner.status === 'ready' && !isBusy) {
+          runner.gradeCode(
+            mainPyCode,
+            lesson.codingChallenge,
+            progress.savedFiles,
+          );
+        }
+        break;
+      }
+      case 'trace': {
+        setActiveOutputTab('visualizer');
+        if (runner.status === 'ready' && !isBusy) {
+          const firstStdin =
+            lesson.codingChallenge.testCases[0]?.stdinLines ?? [];
+          runner.traceCode(mainPyCode, firstStdin);
+        }
+        break;
+      }
+      case 'stop': {
+        if (isBusy) {
+          runner.stopExecution();
+        }
+        break;
+      }
+      case 'clearTerminal': {
+        runner.clearOutput();
+        break;
+      }
+      case 'resetFiles': {
+        setProgress((prev) => ({
+          ...prev,
+          savedFiles: { ...lesson.codingChallenge.starterFiles },
+        }));
+        setActiveFile('main.py');
+        runner.clearResults();
+        setResetToast('Đã khôi phục toàn bộ tệp về mã khung ban đầu.');
+        setTimeout(() => setResetToast(null), 2500);
+        break;
+      }
+      case 'tierConcept': {
+        setActiveTier('concept');
+        onSuggestLayoutForTier('concept');
+        break;
+      }
+      case 'tierParsons': {
+        if (lesson.parsonsTask) {
+          setActiveTier('parsons');
+          onSuggestLayoutForTier('parsons');
+        }
+        break;
+      }
+      case 'tierChallenge': {
+        setActiveTier('challenge');
+        onSuggestLayoutForTier('challenge');
+        break;
+      }
+      case 'openVariables': {
+        setActiveOutputTab('visualizer');
+        if (
+          runner.traceResult === null &&
+          runner.status === 'ready' &&
+          !isBusy
+        ) {
+          const firstStdin =
+            lesson.codingChallenge.testCases[0]?.stdinLines ?? [];
+          runner.traceCode(mainPyCode, firstStdin);
+        }
+        break;
+      }
     }
   }, [
     isBusy,
-    lesson.codingChallenge.testCases,
+    lesson.codingChallenge,
+    lesson.parsonsTask,
     mainPyCode,
+    onSuggestLayoutForTier,
+    preloadedStdinText,
+    progress.savedFiles,
     runner,
-    variablesSignal,
+    shortcutAction,
+    vfsMode,
   ]);
 
   // Resizable split drag listeners
@@ -283,6 +386,7 @@ export function LessonWorkspace({
 
   const handleGrade = () => {
     setActiveTier('challenge');
+    onSuggestLayoutForTier('challenge');
     runner.gradeCode(mainPyCode, lesson.codingChallenge, progress.savedFiles);
   };
 
@@ -364,6 +468,7 @@ export function LessonWorkspace({
         role="tab"
         aria-selected={activeTier === 'concept'}
         data-testid="tab-concept"
+        title={`Tầng 1: Lý thuyết & Dự đoán (${tier1Shortcut})`}
         onClick={() => handleSelectTier('concept')}
         className={`relative px-3 py-2.5 text-xs font-semibold transition ${
           activeTier === 'concept'
@@ -379,6 +484,7 @@ export function LessonWorkspace({
         role="tab"
         aria-selected={activeTier === 'parsons'}
         data-testid="tab-parsons"
+        title={`Tầng 2: Xếp khối Parsons (${tier2Shortcut})`}
         disabled={!lesson.parsonsTask}
         onClick={() => handleSelectTier('parsons')}
         className={`relative px-3 py-2.5 text-xs font-semibold transition disabled:opacity-35 ${
@@ -395,6 +501,7 @@ export function LessonWorkspace({
         role="tab"
         aria-selected={activeTier === 'challenge'}
         data-testid="tab-challenge"
+        title={`Tầng 3: Thực hành chấm tự động (${tier3Shortcut})`}
         onClick={() => handleSelectTier('challenge')}
         className={`relative px-3 py-2.5 text-xs font-semibold transition ${
           activeTier === 'challenge'
@@ -495,8 +602,10 @@ export function LessonWorkspace({
             <button
               type="button"
               data-testid="run-button"
-              title="Chạy thử mã Python (Ctrl + Enter)"
-              aria-label={runner.isRunning ? 'Đang chạy' : 'Chạy thử (Ctrl+Enter)'}
+              title={`Chạy thử mã Python (${runShortcut})`}
+              aria-label={
+                runner.isRunning ? 'Đang chạy' : `Chạy thử (${runShortcut})`
+              }
               disabled={runner.status !== 'ready' || isBusy}
               onClick={handleRun}
               className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)] text-sm text-[var(--text-primary)] shadow-sm transition hover:border-[var(--accent-colab)] hover:text-[var(--accent-colab)] disabled:cursor-not-allowed disabled:opacity-40"
@@ -506,7 +615,7 @@ export function LessonWorkspace({
             <span className="text-xs text-[var(--text-secondary)]">
               {runner.isRunning ? 'Đang chạy...' : 'Chạy thử'}{' '}
               <span className="hidden font-mono text-[11px] text-[var(--text-muted)] sm:inline">
-                (Ctrl+Enter)
+                ({runShortcut})
               </span>
             </span>
           </div>
@@ -515,6 +624,7 @@ export function LessonWorkspace({
             <button
               type="button"
               data-testid="grade-button"
+              title={`Chấm bài tự động 3 tầng (${gradeShortcut})`}
               disabled={runner.status !== 'ready' || isBusy}
               onClick={handleGrade}
               className="rounded-lg bg-[var(--accent-success-solid)] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-45"
@@ -524,6 +634,7 @@ export function LessonWorkspace({
             <button
               type="button"
               data-testid="trace-button"
+              title={`Chạy từng dòng & xem biến (${traceShortcut})`}
               disabled={runner.status !== 'ready' || isBusy}
               onClick={handleTrace}
               className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-40"
@@ -533,6 +644,7 @@ export function LessonWorkspace({
             <button
               type="button"
               data-testid="stop-button"
+              title={`Dừng chương trình đang chạy (${stopShortcut})`}
               disabled={!isBusy}
               onClick={runner.stopExecution}
               className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition disabled:opacity-35 ${
@@ -549,8 +661,8 @@ export function LessonWorkspace({
               onClick={onToggleLayout}
               title={
                 layoutMode === 'notebook'
-                  ? 'Ghim sang Split IDE 2 cột (Alt+\\)'
-                  : 'Thả về Notebook 1 cột (Alt+\\)'
+                  ? `Ghim sang Split IDE 2 cột (${layoutShortcut})`
+                  : `Thả về Notebook 1 cột (${layoutShortcut})`
               }
               aria-label={
                 layoutMode === 'notebook'
@@ -582,6 +694,7 @@ export function LessonWorkspace({
             value={activeFileContent}
             onChange={(val) => updateFileContent(activeFile, val)}
             onRunShortcut={handleRun}
+            onGradeShortcut={handleGrade}
             theme={theme}
           />
         </div>
@@ -809,6 +922,7 @@ export function LessonWorkspace({
             <div className="border-t border-[var(--border-subtle)] p-3">
               <button
                 type="button"
+                title={`Khôi phục mã gốc (${resetShortcut})`}
                 onClick={handleResetFiles}
                 className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
               >

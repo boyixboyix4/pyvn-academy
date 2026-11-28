@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { getShortcutLabel, isMacPlatform } from '../config/shortcuts';
 import type { OutputEntry, PyodideStatus } from '../workers/protocol';
 
 export interface TerminalPanelProps {
@@ -33,6 +34,9 @@ export function TerminalPanel({
   const [stdinDraft, setStdinDraft] = useState('');
   const outputContainerRef = useRef<HTMLDivElement | null>(null);
   const stdinInputRef = useRef<HTMLInputElement | null>(null);
+  const isMac = useMemo(() => isMacPlatform(), []);
+  const clearShortcut = getShortcutLabel('clearTerminal', isMac);
+  const runShortcut = getShortcutLabel('run', isMac);
 
   useEffect(() => {
     const container = outputContainerRef.current;
@@ -87,6 +91,7 @@ export function TerminalPanel({
           )}
           <button
             type="button"
+            title={`Xóa màn hình Terminal (${clearShortcut})`}
             onClick={onClear}
             className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
           >
@@ -124,7 +129,7 @@ export function TerminalPanel({
           <p className="text-[var(--text-muted)]">
             {status === 'loading'
               ? statusMessageVi
-              : 'Nhấn nút ▶ Chạy thử (Ctrl+Enter) để thực thi chương trình Python của bạn.'}
+              : `Nhấn nút ▶ Chạy thử (${runShortcut}) để thực thi chương trình Python của bạn.`}
           </p>
         ) : (
           outputs.map((entry, idx) => {

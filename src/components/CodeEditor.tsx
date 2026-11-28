@@ -11,6 +11,7 @@ export interface CodeEditorProps {
   value: string;
   onChange: (value: string) => void;
   onRunShortcut?: () => void;
+  onGradeShortcut?: () => void;
   readOnly?: boolean;
   theme?: ThemeMode;
 }
@@ -75,6 +76,7 @@ export function CodeEditor({
   value,
   onChange,
   onRunShortcut,
+  onGradeShortcut,
   readOnly = false,
   theme = 'dark',
 }: CodeEditorProps) {
@@ -83,9 +85,11 @@ export function CodeEditor({
   const themeCompartmentRef = useRef<Compartment>(new Compartment());
   const onChangeRef = useRef(onChange);
   const onRunShortcutRef = useRef(onRunShortcut);
+  const onGradeShortcutRef = useRef(onGradeShortcut);
 
   onChangeRef.current = onChange;
   onRunShortcutRef.current = onRunShortcut;
+  onGradeShortcutRef.current = onGradeShortcut;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -104,6 +108,16 @@ export function CodeEditor({
         ),
         Prec.highest(
           keymap.of([
+            {
+              key: 'Mod-Shift-Enter',
+              run: () => {
+                if (onGradeShortcutRef.current) {
+                  onGradeShortcutRef.current();
+                  return true;
+                }
+                return false;
+              },
+            },
             {
               key: 'Mod-Enter',
               run: () => {

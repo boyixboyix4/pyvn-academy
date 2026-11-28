@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { getShortcutLabel, isMacPlatform } from '../../config/shortcuts';
 import type { ThemeMode } from '../../hooks/useTheme';
 import type { LessonSpec } from '../../types/lesson';
 import {
@@ -7,7 +8,7 @@ import {
   type SwPrecacheState,
 } from '../../utils/serviceWorker';
 
-export type AppView = 'lesson' | 'dashboard' | 'playground';
+export type AppView = 'lesson' | 'dashboard' | 'playground' | 'guide';
 
 export interface TopBarProps {
   view: AppView;
@@ -49,6 +50,7 @@ export function TopBar({
   );
   const [statusPopoverOpen, setStatusPopoverOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement | null>(null);
+  const isMac = useMemo(() => isMacPlatform(), []);
 
   useEffect(() => {
     return subscribeSwPrecache(setCacheState);
@@ -75,10 +77,17 @@ export function TopBar({
 
   const shortModuleCode = activeModuleTitle.split('.')[0] ?? 'M1';
 
+  const paletteShortcut = getShortcutLabel('commandPalette', isMac);
+  const themeShortcut = getShortcutLabel('toggleTheme', isMac);
+  const outlineShortcut = getShortcutLabel('toggleOutline', isMac);
+  const prevShortcut = getShortcutLabel('prevLesson', isMac);
+  const nextShortcut = getShortcutLabel('nextLesson', isMac);
+  const guideShortcut = getShortcutLabel('openGuide', isMac);
+
   return (
-    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 sm:px-4">
-      {/* Left: Colab Brand + 3 Main Navs */}
-      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+    <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 sm:gap-2 sm:px-4">
+      {/* Left: Colab Brand + 4 Main Navs */}
+      <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
         <div className="flex shrink-0 items-center gap-2">
           <span
             aria-hidden="true"
@@ -105,7 +114,8 @@ export function TopBar({
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            Học bài
+            <span className="hidden sm:inline">Học bài</span>
+            <span className="sm:hidden">Học</span>
           </button>
           <button
             type="button"
@@ -130,7 +140,22 @@ export function TopBar({
                 : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            Playground
+            <span className="hidden sm:inline">Playground</span>
+            <span className="sm:hidden">Lab</span>
+          </button>
+          <button
+            type="button"
+            data-testid="nav-guide-btn"
+            title={`Trung tâm Hướng dẫn & Phím tắt (${guideShortcut})`}
+            onClick={() => onSelectView('guide')}
+            className={`whitespace-nowrap rounded-md px-1.5 py-1 font-medium transition sm:px-2.5 ${
+              view === 'guide'
+                ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <span className="hidden sm:inline">Hướng dẫn</span>
+            <span className="sm:hidden">H.dẫn</span>
           </button>
         </nav>
       </div>
@@ -142,7 +167,7 @@ export function TopBar({
             type="button"
             data-testid="topbar-breadcrumb-btn"
             onClick={onOpenOutline}
-            title="Mở mục lục 76 bài học"
+            title={`Mở mục lục 76 bài học (${outlineShortcut})`}
             className="flex min-w-0 max-w-md items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs transition hover:border-[var(--border-strong)]"
           >
             <span className="shrink-0 font-mono font-semibold text-[var(--accent-colab)]">
@@ -161,7 +186,7 @@ export function TopBar({
             <button
               type="button"
               aria-label="Bài trước"
-              title="Bài trước"
+              title={`Bài trước (${prevShortcut})`}
               disabled={!hasPrev}
               onClick={onPrevLesson}
               className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-35"
@@ -171,7 +196,7 @@ export function TopBar({
             <button
               type="button"
               aria-label="Bài tiếp theo"
-              title="Bài tiếp theo"
+              title={`Bài tiếp theo (${nextShortcut})`}
               disabled={!hasNext}
               onClick={onNextLesson}
               className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-35"
@@ -183,12 +208,12 @@ export function TopBar({
       )}
 
       {/* Right: Command Palette, Theme Toggle, Colab RAM/Disk-style Status */}
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
         <button
           type="button"
           data-testid="command-palette-trigger"
           onClick={onOpenCommandPalette}
-          title="Tìm nhanh bài học & lệnh (Ctrl+K)"
+          title={`Tìm nhanh bài học & lệnh (${paletteShortcut})`}
           className="flex items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-xs text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
         >
           <svg
@@ -206,7 +231,7 @@ export function TopBar({
           </svg>
           <span className="hidden lg:inline">Tìm nhanh</span>
           <kbd className="hidden rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 py-0.2 font-mono text-[10px] text-[var(--text-muted)] sm:inline">
-            Ctrl+K
+            {paletteShortcut}
           </kbd>
         </button>
 
@@ -220,8 +245,8 @@ export function TopBar({
           }
           title={
             theme === 'dark'
-              ? 'Đổi sang chế độ Sáng (Alt+T)'
-              : 'Đổi sang chế độ Tối (Alt+T)'
+              ? `Đổi sang chế độ Sáng (${themeShortcut})`
+              : `Đổi sang chế độ Tối (${themeShortcut})`
           }
           onClick={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
@@ -294,7 +319,9 @@ export function TopBar({
                   ? 'COOP/COEP: Đã bật'
                   : 'COOP/COEP: Dự phòng'}
               </span>
-              <span className="xl:hidden">Py 3.14</span>
+              <span className="hidden min-[430px]:inline xl:hidden">
+                Py 3.14
+              </span>
             </span>
             {cacheState.phase === 'caching' && (
               <span className="font-mono text-[10px] text-[var(--accent-primary)]">

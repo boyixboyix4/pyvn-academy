@@ -1,9 +1,13 @@
+import { useMemo } from 'react';
+import { getShortcutLabel, isMacPlatform } from '../../config/shortcuts';
 import type { RailDrawer } from '../../hooks/useWorkspacePrefs';
 
 export interface LeftIconRailProps {
   activeDrawer: RailDrawer;
   onToggleDrawer: (drawer: Exclude<RailDrawer, null>) => void;
   onOpenVariables: () => void;
+  shortcutsOpen: boolean;
+  onToggleShortcuts: () => void;
   focusMode: boolean;
   onToggleFocusMode: () => void;
   isLessonView: boolean;
@@ -13,10 +17,20 @@ export function LeftIconRail({
   activeDrawer,
   onToggleDrawer,
   onOpenVariables,
+  shortcutsOpen,
+  onToggleShortcuts,
   focusMode,
   onToggleFocusMode,
   isLessonView,
 }: LeftIconRailProps) {
+  const isMac = useMemo(() => isMacPlatform(), []);
+  const outlineShortcut = getShortcutLabel('toggleOutline', isMac);
+  const filesShortcut = getShortcutLabel('toggleFiles', isMac);
+  const variablesShortcut = getShortcutLabel('openVariables', isMac);
+  const scratchpadShortcut = getShortcutLabel('toggleScratchpad', isMac);
+  const shortcutsShortcut = getShortcutLabel('toggleShortcutsModal', isMac);
+  const focusShortcut = getShortcutLabel('toggleFocus', isMac);
+
   const itemBase =
     'relative flex h-10 w-10 items-center justify-center rounded-lg transition text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-35 disabled:pointer-events-none';
   const activeClass =
@@ -24,17 +38,17 @@ export function LeftIconRail({
 
   return (
     <>
-      {/* Desktop Left Icon Rail (48px) */}
+      {/* Desktop Left Icon Rail (48px, sticky below 48px TopBar) */}
       <aside
         aria-label="Thanh công cụ bên trái Colab"
-        className="hidden w-12 shrink-0 flex-col items-center justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 md:flex"
+        className="hidden w-12 shrink-0 flex-col items-center justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 md:sticky md:top-12 md:flex md:h-[calc(100vh-48px)]"
       >
         <div className="flex flex-col items-center gap-1.5">
           <button
             type="button"
             data-testid="rail-outline-btn"
             onClick={() => onToggleDrawer('outline')}
-            title="Mục lục 11 học phần (M1..M11)"
+            title={`Mục lục 11 học phần (${outlineShortcut})`}
             aria-label="Mục lục bài học"
             className={`${itemBase} ${activeDrawer === 'outline' ? activeClass : ''}`}
           >
@@ -61,7 +75,7 @@ export function LeftIconRail({
             data-testid="rail-files-btn"
             disabled={!isLessonView}
             onClick={() => onToggleDrawer('files')}
-            title="Quản lý tệp ảo (MEMFS / IDBFS)"
+            title={`Quản lý tệp ảo MEMFS / IDBFS (${filesShortcut})`}
             aria-label="Tệp ảo bài học"
             className={`${itemBase} ${activeDrawer === 'files' ? activeClass : ''}`}
           >
@@ -88,7 +102,7 @@ export function LeftIconRail({
             data-testid="rail-variables-btn"
             disabled={!isLessonView}
             onClick={onOpenVariables}
-            title="Trình theo dõi biến & từng bước (sys.settrace)"
+            title={`Trình theo dõi biến & từng bước (${variablesShortcut})`}
             aria-label="Xem biến thực thi"
             className={itemBase}
           >
@@ -101,7 +115,7 @@ export function LeftIconRail({
             type="button"
             data-testid="rail-scratchpad-btn"
             onClick={() => onToggleDrawer('scratchpad')}
-            title="Nháp code nhanh (Scratchpad)"
+            title={`Nháp code nhanh Scratchpad (${scratchpadShortcut})`}
             aria-label="Mở ngăn nháp code"
             className={`${itemBase} ${activeDrawer === 'scratchpad' ? activeClass : ''}`}
           >
@@ -128,9 +142,22 @@ export function LeftIconRail({
         <div className="flex flex-col items-center gap-1.5">
           <button
             type="button"
+            data-testid="rail-shortcuts-btn"
+            onClick={onToggleShortcuts}
+            title={`Bảng phím tắt nhanh (${shortcutsShortcut} hoặc ?)`}
+            aria-label="Mở bảng tra cứu phím tắt"
+            className={`${itemBase} ${shortcutsOpen ? activeClass : ''}`}
+          >
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-current font-mono text-xs font-bold">
+              ?
+            </span>
+          </button>
+
+          <button
+            type="button"
             data-testid="rail-focus-btn"
             onClick={onToggleFocusMode}
-            title="Chế độ Tập trung (Alt+F)"
+            title={`Chế độ Tập trung (${focusShortcut})`}
             aria-label="Bật chế độ Tập trung"
             className={`${itemBase} ${focusMode ? activeClass : ''}`}
           >
@@ -154,12 +181,12 @@ export function LeftIconRail({
       {/* Mobile Bottom Icon Bar (< 768px) */}
       <nav
         aria-label="Thanh công cụ nhanh trên di động"
-        className="fixed inset-x-0 bottom-0 z-30 flex h-12 items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 flex h-12 items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 md:hidden"
       >
         <button
           type="button"
           onClick={() => onToggleDrawer('outline')}
-          className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium ${
+          className={`flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium ${
             activeDrawer === 'outline'
               ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
               : 'text-[var(--text-secondary)]'
@@ -171,7 +198,7 @@ export function LeftIconRail({
           type="button"
           disabled={!isLessonView}
           onClick={() => onToggleDrawer('files')}
-          className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium disabled:opacity-40 ${
+          className={`flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium disabled:opacity-40 ${
             activeDrawer === 'files'
               ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
               : 'text-[var(--text-secondary)]'
@@ -183,14 +210,14 @@ export function LeftIconRail({
           type="button"
           disabled={!isLessonView}
           onClick={onOpenVariables}
-          className="rounded-md px-2 py-1 font-mono text-[11px] font-semibold text-[var(--text-secondary)] disabled:opacity-40"
+          className="rounded-md px-1.5 py-1 font-mono text-[11px] font-semibold text-[var(--text-secondary)] disabled:opacity-40"
         >
-          {'{x}'} Biến
+          {'{x}'}
         </button>
         <button
           type="button"
           onClick={() => onToggleDrawer('scratchpad')}
-          className={`flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium ${
+          className={`flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium ${
             activeDrawer === 'scratchpad'
               ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
               : 'text-[var(--text-secondary)]'
@@ -200,8 +227,20 @@ export function LeftIconRail({
         </button>
         <button
           type="button"
+          onClick={onToggleShortcuts}
+          className={`rounded-md px-1.5 py-1 font-mono text-[11px] font-bold ${
+            shortcutsOpen
+              ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
+              : 'text-[var(--text-secondary)]'
+          }`}
+          aria-label="Phím tắt"
+        >
+          ?
+        </button>
+        <button
+          type="button"
           onClick={onToggleFocusMode}
-          className="rounded-md px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)]"
+          className="rounded-md px-1.5 py-1 text-[11px] font-medium text-[var(--text-secondary)]"
         >
           Tập trung
         </button>

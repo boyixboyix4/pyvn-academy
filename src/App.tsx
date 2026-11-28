@@ -1,12 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { GuideHub } from './components/GuideHub';
 import { Playground } from './components/Playground';
 import { ProgressDashboard } from './components/ProgressDashboard';
+import { ShortcutsModal } from './components/ShortcutsModal';
 import { CommandPalette } from './components/colab/CommandPalette';
 import { LeftIconRail } from './components/colab/LeftIconRail';
 import { OutlineDrawer } from './components/colab/OutlineDrawer';
 import { ScratchpadDrawer } from './components/colab/ScratchpadDrawer';
 import { TopBar, type AppView } from './components/colab/TopBar';
 import { LessonWorkspace } from './components/lesson/LessonWorkspace';
+import {
+  matchGlobalShortcut,
+  type LessonShortcutAction,
+  type ShortcutActionId,
+} from './config/shortcuts';
 import { ALL_LESSONS, CURRICULUM_MODULES } from './content';
 import { useTheme } from './hooks/useTheme';
 import { useWorkspacePrefs } from './hooks/useWorkspacePrefs';
@@ -17,7 +24,11 @@ export function App() {
     ALL_LESSONS[0]?.id ?? '',
   );
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
-  const [variablesSignal, setVariablesSignal] = useState(0);
+  const [shortcutsModalOpen, setShortcutsModalOpen] = useState(false);
+  const [lessonActionSignal, setLessonActionSignal] = useState<{
+    type: LessonShortcutAction;
+    nonce: number;
+  } | null>(null);
 
   const { theme, toggleTheme } = useTheme();
   const {
@@ -49,44 +60,103 @@ export function App() {
   const isCrossOriginIsolated =
     typeof window !== 'undefined' && window.crossOriginIsolated === true;
 
+  const handleSelectLesson = useCallback((lessonId: string) => {
+    setSelectedLessonId(lessonId);
+    setView('lesson');
+  }, []);
+
+  const triggerLessonAction = useCallback((type: LessonShortcutAction) => {
+    setView('lesson');
+    setLessonActionSignal((prev) => ({
+      type,
+      nonce: (prev?.nonce ?? 0) + 1,
+    }));
+  }, []);
+
+  const dispatchShortcutAction = useCallback(
+    (actionId: ShortcutActionId) => {
+      switch (actionId) {
+        case 'commandPalette':
+          setShortcutsModalOpen(false);
+          setCommandPaletteOpen((prev) => !prev);
+          break;
+        case 'toggleShortcutsModal':
+          setCommandPaletteOpen(false);
+          setShortcutsModalOpen((prev) => !prev);
+          break;
+        case 'toggleTheme':
+          toggleTheme();
+          break;
+        case 'toggleLayout':
+          toggleLayoutMode();
+          break;
+        case 'toggleFocus':
+          toggleFocusMode();
+          break;
+        case 'toggleOutline':
+          toggleDrawer('outline');
+          break;
+        case 'toggleFiles':
+          setView('lesson');
+          toggleDrawer('files');
+          break;
+        case 'toggleScratchpad':
+          toggleDrawer('scratchpad');
+          break;
+        case 'openGuide':
+          setShortcutsModalOpen(false);
+          setCommandPaletteOpen(false);
+          setView('guide');
+          break;
+        case 'prevLesson':
+          if (prevLesson) {
+            handleSelectLesson(prevLesson.id);
+          }
+          break;
+        case 'nextLesson':
+          if (nextLesson) {
+            handleSelectLesson(nextLesson.id);
+          }
+          break;
+        case 'run':
+        case 'grade':
+        case 'trace':
+        case 'stop':
+        case 'clearTerminal':
+        case 'resetFiles':
+        case 'tierConcept':
+        case 'tierParsons':
+        case 'tierChallenge':
+        case 'openVariables':
+          triggerLessonAction(actionId);
+          break;
+        case 'editorBuiltIn':
+          break;
+      }
+    },
+    [
+      handleSelectLesson,
+      nextLesson,
+      prevLesson,
+      toggleDrawer,
+      toggleFocusMode,
+      toggleLayoutMode,
+      toggleTheme,
+      triggerLessonAction,
+    ],
+  );
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setCommandPaletteOpen((prev) => !prev);
-        return;
-      }
-
-      if (event.altKey && !event.ctrlKey && !event.metaKey) {
-        const key = event.key.toLowerCase();
-        if (key === 't') {
-          event.preventDefault();
-          toggleTheme();
-        } else if (key === '\\') {
-          event.preventDefault();
-          toggleLayoutMode();
-        } else if (key === 'f') {
-          event.preventDefault();
-          toggleFocusMode();
-        }
-      }
+      const action = matchGlobalShortcut(event);
+      if (!action) return;
+      event.preventDefault();
+      dispatchShortcutAction(action);
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [toggleFocusMode, toggleLayoutMode, toggleTheme]);
-
-  const handleSelectLesson = (lessonId: string) => {
-    setSelectedLessonId(lessonId);
-    setView('lesson');
-  };
-
-  const handleOpenVariables = () => {
-    if (view !== 'lesson') {
-      setView('lesson');
-    }
-    setVariablesSignal((prev) => prev + 1);
-  };
+  }, [dispatchShortcutAction]);
 
   return (
     <div className="flex min-h-screen flex-col overflow-x-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
@@ -130,7 +200,9 @@ export function App() {
           <LeftIconRail
             activeDrawer={activeDrawer}
             onToggleDrawer={toggleDrawer}
-            onOpenVariables={handleOpenVariables}
+            onOpenVariables={() => triggerLessonAction('openVariables')}
+            shortcutsOpen={shortcutsModalOpen}
+            onToggleShortcuts={() => setShortcutsModalOpen((prev) => !prev)}
             focusMode={focusMode}
             onToggleFocusMode={toggleFocusMode}
             isLessonView={view === 'lesson'}
@@ -154,16 +226,23 @@ export function App() {
               onSuggestLayoutForTier={suggestLayoutForTier}
               filesDrawerOpen={activeDrawer === 'files'}
               onCloseFilesDrawer={closeDrawer}
-              variablesSignal={variablesSignal}
+              shortcutAction={lessonActionSignal}
             />
           ) : view === 'dashboard' ? (
             <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
               <ProgressDashboard onOpenLesson={handleSelectLesson} />
             </div>
-          ) : (
+          ) : view === 'playground' ? (
             <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
               <Playground theme={theme} />
             </div>
+          ) : (
+            <GuideHub
+              onRunAction={dispatchShortcutAction}
+              onOpenLesson={() => setView('lesson')}
+              onOpenDashboard={() => setView('dashboard')}
+              onOpenPlayground={() => setView('playground')}
+            />
           )}
         </main>
       </div>
@@ -181,6 +260,12 @@ export function App() {
         onClose={closeDrawer}
       />
 
+      <ShortcutsModal
+        isOpen={shortcutsModalOpen}
+        onClose={() => setShortcutsModalOpen(false)}
+        onOpenFullGuide={() => setView('guide')}
+      />
+
       <CommandPalette
         isOpen={commandPaletteOpen}
         theme={theme}
@@ -193,6 +278,7 @@ export function App() {
         onToggleFocusMode={toggleFocusMode}
         onOpenScratchpad={() => toggleDrawer('scratchpad')}
         onOpenOutline={() => toggleDrawer('outline')}
+        onOpenShortcutsModal={() => setShortcutsModalOpen(true)}
         onSelectView={setView}
       />
     </div>

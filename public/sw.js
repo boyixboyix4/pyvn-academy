@@ -1,7 +1,7 @@
 /* PyVN Academy Service Worker — Precache Pyodide 314.0.7 core assets (COOP/COEP safe) */
 
 const PYODIDE_VERSION = '314.0.7';
-const CACHE_NAME = `pyvn-pyodide-v${PYODIDE_VERSION}-r3`;
+const CACHE_NAME = `pyvn-pyodide-v${PYODIDE_VERSION}-r4`;
 const PYODIDE_BASE_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
 
 const PYODIDE_CORE_FILES = [

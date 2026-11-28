@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { getShortcutLabel, isMacPlatform } from '../../config/shortcuts';
 import { ALL_LESSONS, CURRICULUM_MODULES } from '../../content';
 import type { ThemeMode } from '../../hooks/useTheme';
 import type { LayoutMode } from '../../hooks/useWorkspacePrefs';
+import type { AppView } from './TopBar';
 
 export interface CommandPaletteProps {
   isOpen: boolean;
@@ -15,7 +17,8 @@ export interface CommandPaletteProps {
   onToggleFocusMode: () => void;
   onOpenScratchpad: () => void;
   onOpenOutline: () => void;
-  onSelectView: (view: 'lesson' | 'dashboard' | 'playground') => void;
+  onOpenShortcutsModal: () => void;
+  onSelectView: (view: AppView) => void;
 }
 
 interface PaletteItem {
@@ -47,11 +50,13 @@ export function CommandPalette({
   onToggleFocusMode,
   onOpenScratchpad,
   onOpenOutline,
+  onOpenShortcutsModal,
   onSelectView,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const isMac = useMemo(() => isMacPlatform(), []);
 
   useEffect(() => {
     if (isOpen) {
@@ -74,6 +79,28 @@ export function CommandPalette({
   const items = useMemo<PaletteItem[]>(() => {
     const actions: PaletteItem[] = [
       {
+        id: 'cmd-guide',
+        group: 'Lệnh nhanh',
+        label: 'Mở trang Hướng dẫn & Phím tắt toàn tập',
+        subtitle: 'Xem giải phẫu giao diện, 100% phím tắt và cẩm nang tính năng',
+        shortcut: getShortcutLabel('openGuide', isMac),
+        run: () => {
+          onSelectView('guide');
+          onClose();
+        },
+      },
+      {
+        id: 'cmd-shortcuts-modal',
+        group: 'Lệnh nhanh',
+        label: 'Mở bảng tra cứu phím tắt nhanh',
+        subtitle: 'Hộp thoại phím tắt bật ngay trên màn hình hiện tại',
+        shortcut: getShortcutLabel('toggleShortcutsModal', isMac),
+        run: () => {
+          onClose();
+          onOpenShortcutsModal();
+        },
+      },
+      {
         id: 'cmd-theme',
         group: 'Lệnh nhanh',
         label:
@@ -81,7 +108,7 @@ export function CommandPalette({
             ? 'Đổi sang chế độ Sáng (Colab Light)'
             : 'Đổi sang chế độ Tối (Colab Dark)',
         subtitle: 'Chuyển giao diện Sáng/Tối kèm hiệu ứng loang mượt',
-        shortcut: 'Alt+T',
+        shortcut: getShortcutLabel('toggleTheme', isMac),
         run: () => {
           onToggleTheme();
           onClose();
@@ -95,7 +122,7 @@ export function CommandPalette({
             ? 'Ghim sang bố cục Split IDE (2 cột)'
             : 'Thả về bố cục Notebook (1 cột)',
         subtitle: 'Chuyển đổi giữa Notebook cuộn dọc và Split IDE kéo giãn',
-        shortcut: 'Alt+\\',
+        shortcut: getShortcutLabel('toggleLayout', isMac),
         run: () => {
           onToggleLayout();
           onClose();
@@ -108,7 +135,7 @@ export function CommandPalette({
           ? 'Thoát chế độ Tập trung (Focus Mode)'
           : 'Bật chế độ Tập trung (Focus Mode)',
         subtitle: 'Ẩn thanh trên và thanh icon để tập trung tối đa',
-        shortcut: 'Alt+F',
+        shortcut: getShortcutLabel('toggleFocus', isMac),
         run: () => {
           onToggleFocusMode();
           onClose();
@@ -119,6 +146,7 @@ export function CommandPalette({
         group: 'Lệnh nhanh',
         label: 'Mở Mục lục 11 học phần (M1..M11)',
         subtitle: 'Duyệt và lọc toàn bộ 76 bài học & dự án',
+        shortcut: getShortcutLabel('toggleOutline', isMac),
         run: () => {
           onClose();
           onOpenOutline();
@@ -129,6 +157,7 @@ export function CommandPalette({
         group: 'Lệnh nhanh',
         label: 'Mở Nháp code nhanh (Scratchpad)',
         subtitle: 'Chạy thử Python tự do bên cạnh mà không sửa main.py',
+        shortcut: getShortcutLabel('toggleScratchpad', isMac),
         run: () => {
           onClose();
           onOpenScratchpad();
@@ -182,11 +211,13 @@ export function CommandPalette({
       .slice(0, 24);
   }, [
     focusMode,
+    isMac,
     layoutMode,
     moduleTitleMap,
     onClose,
     onOpenOutline,
     onOpenScratchpad,
+    onOpenShortcutsModal,
     onSelectLesson,
     onSelectView,
     onToggleFocusMode,

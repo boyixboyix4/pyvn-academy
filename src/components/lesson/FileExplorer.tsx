@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
+import { getShortcutLabel, isMacPlatform } from '../../config/shortcuts';
 import type { VfsMode } from '../../workers/protocol';
 
 export interface FileExplorerProps {
@@ -22,6 +23,8 @@ export function FileExplorer({
 }: FileExplorerProps) {
   const [creating, setCreating] = useState(false);
   const [draftName, setDraftName] = useState('');
+  const isMac = useMemo(() => isMacPlatform(), []);
+  const resetShortcut = getShortcutLabel('resetFiles', isMac);
 
   const fileNames = Object.keys(files).sort((a, b) => {
     if (a === 'main.py') return -1;
@@ -130,6 +133,7 @@ export function FileExplorer({
       <button
         type="button"
         data-testid="reset-code-btn"
+        title={`Khôi phục mã gốc (${resetShortcut})`}
         onClick={onResetFiles}
         className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
       >
