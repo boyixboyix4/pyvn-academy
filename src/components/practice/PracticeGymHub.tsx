@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  getDiscoveredStageIds,
   loadAllStageBanks,
-  PRACTICE_STAGES,
   type LoadedStageBank,
 } from '../../content/practice';
 import type { PracticeCategory, PracticeExercise } from '../../content/practice/practiceTypes';
@@ -65,7 +65,7 @@ export function PracticeGymHub({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [manualStageId, setManualStageId] = useState<number>(
-    PRACTICE_STAGES[0]?.stageId ?? 1,
+    () => getDiscoveredStageIds()[0] ?? 1,
   );
 
   useEffect(() => {
@@ -76,6 +76,12 @@ export function PracticeGymHub({
       .then((stages) => {
         if (cancelled) return;
         setLoadedStages(stages);
+        if (
+          stages.length > 0 &&
+          !stages.some((s) => s.meta.stageId === manualStageId)
+        ) {
+          setManualStageId(stages[0]!.meta.stageId);
+        }
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -303,16 +309,11 @@ export function PracticeGymHub({
               onChange={(e) => setManualStageId(Number(e.target.value))}
               className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
             >
-              {PRACTICE_STAGES.map((s) => {
-                const loaded = loadedStages.find(
-                  (ls) => ls.meta.stageId === s.stageId,
-                );
-                return (
-                  <option key={s.stageId} value={s.stageId}>
-                    {loaded?.meta.title ?? `Chặng ${s.stageId}`}
-                  </option>
-                );
-              })}
+              {loadedStages.map((s) => (
+                <option key={s.meta.stageId} value={s.meta.stageId}>
+                  {s.meta.title}
+                </option>
+              ))}
             </select>
             <button
               type="button"
@@ -415,32 +416,30 @@ export function PracticeGymHub({
 
         {/* Chu kỳ 24h -> 3d -> 7d -> 28d của từng Chặng */}
         <div className="grid gap-2.5 border-t border-[var(--border-subtle)] pt-3 sm:grid-cols-2">
-          {PRACTICE_STAGES.map((stage) => {
-            const loaded = loadedStages.find(
-              (s) => s.meta.stageId === stage.stageId,
-            );
+          {loadedStages.map((stage) => {
+            const { stageId, title, moduleIds } = stage.meta;
             const row = getStageMilestoneRow(
               practice.state,
-              stage.stageId,
+              stageId,
               practice.now,
             );
             const isActivated = Boolean(
-              practice.state.stageAnchors[String(stage.stageId)],
+              practice.state.stageAnchors[String(stageId)],
             );
 
             return (
               <div
-                key={stage.stageId}
+                key={stageId}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-[11px]"
               >
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-[var(--text-primary)]">
-                    {loaded?.meta.title ?? `Chặng ${stage.stageId}`}
+                    {title}
                   </p>
                   <p className="text-[10px] text-[var(--text-muted)]">
                     {isActivated
                       ? 'Đã kích hoạt chu kỳ nhắc ôn'
-                      : `Tự mở khi hoàn thành ${stage.moduleIds
+                      : `Tự mở khi hoàn thành ${moduleIds
                           .map((m) => m.split('-')[0]?.toUpperCase())
                           .join(' hoặc ')}`}
                   </p>

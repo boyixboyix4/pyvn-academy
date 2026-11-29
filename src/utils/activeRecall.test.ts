@@ -1,7 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { loadAllStageBanks, PRACTICE_STAGES } from '../content/practice';
+import {
+  extractStageFromModule,
+  getDiscoveredStageIds,
+  loadAllStageBanks,
+} from '../content/practice';
 import type { PracticeExercise } from '../content/practice/practiceTypes';
 import {
   applyAttemptResult,
@@ -99,9 +103,33 @@ describe('Kho Luyện Đề (Chặng 1 & Chặng 2) + Động cơ Active Recall'
     window.localStorage.clear();
   });
 
-  it('tải đủ Chặng 1 (18 bài) + Chặng 2 (16 bài): 100% solutionCode PASS và 100% starterCode FAIL qua grader.py', async () => {
+  it('tự động quét stage*Bank.ts (hỗ trợ cả STAGE_N_* lẫn STAGE_*) và tải đủ 18 + 16 = 34 bài', async () => {
+    expect(getDiscoveredStageIds()).toEqual([1, 2]);
+
+    const fakeStage3Meta = {
+      stageId: 3,
+      title: 'Chặng 3: List & Dict',
+      subtitle: 'Test',
+      moduleIds: ['m05-data-structures'],
+      difficultyRange: [3, 6] as [number, number],
+    };
+    expect(
+      extractStageFromModule(
+        { STAGE_3_META: fakeStage3Meta, STAGE_3_BANK: [] },
+        './stage3Bank.ts',
+      ).meta.stageId,
+    ).toBe(3);
+    expect(
+      extractStageFromModule(
+        { STAGE_META: { ...fakeStage3Meta, stageId: 4 }, STAGE_BANK: [] },
+        './stage4Bank.ts',
+      ).meta.stageId,
+    ).toBe(4);
+
     const stages = await loadAllStageBanks();
     expect(stages).toHaveLength(2);
+    expect(stages[0]?.meta.stageId).toBe(1);
+    expect(stages[1]?.meta.stageId).toBe(2);
     expect(stages[0]?.bank).toHaveLength(18);
     expect(stages[1]?.bank).toHaveLength(16);
 
@@ -183,7 +211,10 @@ describe('Kho Luyện Đề (Chặng 1 & Chặng 2) + Động cơ Active Recall'
     const s1Bank = stages[0]!.bank;
 
     const completions = computeStageCompletions(
-      PRACTICE_STAGES.map((s) => ({ stageId: s.stageId, moduleIds: s.moduleIds })),
+      stages.map((s) => ({
+        stageId: s.meta.stageId,
+        moduleIds: s.meta.moduleIds,
+      })),
       [
         { id: 'm01-basics', lessons: [{ id: 'm01-l01' }] },
         { id: 'm02-conditionals', lessons: [{ id: 'm02-l01' }] },
