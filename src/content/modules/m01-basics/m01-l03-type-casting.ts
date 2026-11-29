@@ -183,6 +183,109 @@ missing = {"int", "float", "str", "bool"} - called_names
 assert not missing, f"Mã nguồn cần sử dụng đủ 4 hàm ép kiểu (còn thiếu: {', '.join(sorted(missing))})."`,
       },
     ],
+    guidedSteps: [
+      {
+        id: 'm01-l03-step-1',
+        titleVi: 'Ép chuỗi số nguyên bằng int()',
+        instructionVi:
+          'Từ `gia_bia_str` và `so_luong_str` có sẵn, hãy ép kiểu sang số nguyên `int` và lưu vào hai biến `gia_bia` và `so_luong`.',
+        syntaxTipVi: 'Cú pháp: `so = int(chuoi_so)`',
+        focusMarker: '# Bước 1: Ép kiểu gia_bia và so_luong sang int',
+        starterCode: `# Dữ liệu thô từ biểu mẫu Nhà Sách Phương Nam\ngia_bia_str = "85000"\nso_luong_str = "2"\ngiam_gia_str = "15500.75"\nghi_chu_str = ""\n\n# Bước 1: Ép kiểu gia_bia và so_luong sang int\n`,
+        hintVi: 'Viết:\n`gia_bia = int(gia_bia_str)`\n`so_luong = int(so_luong_str)`',
+        solutionSnippet: `gia_bia_str = "85000"\nso_luong_str = "2"\ngiam_gia_str = "15500.75"\nghi_chu_str = ""\ngia_bia = int(gia_bia_str)\nso_luong = int(so_luong_str)\n`,
+        testCases: [
+          {
+            id: 'gs-l03-1',
+            descriptionVi: 'Ép kiểu thành công gia_bia (85000) và so_luong (2)',
+            isHidden: false,
+            pythonAssertCode: `assert type(ns.get("gia_bia")) is int and ns.get("gia_bia") == 85000 and type(ns.get("so_luong")) is int and ns.get("so_luong") == 2, "Hãy dùng int() để tạo gia_bia và so_luong."`,
+          },
+        ],
+      },
+      {
+        id: 'm01-l03-step-2',
+        titleVi: 'Tránh ValueError bằng int(float(...))',
+        instructionVi:
+          'Chuỗi `giam_gia_str = "15500.75"` có dấu chấm thập phân nên gọi thẳng `int()` sẽ lỗi. Bọc `float(giam_gia_str)` rồi mới bọc `int()` bên ngoài để gán vào `giam_gia_nguyen`.',
+        syntaxTipVi: 'Mẹo: `int(float("15500.75"))` sẽ cắt phần lẻ còn `15500`.',
+        focusMarker: '# Bước 2: Ép giam_gia_str qua float() rồi sang int()',
+        scaffoldAppendCode: `# Bước 2: Ép giam_gia_str qua float() rồi sang int()\n`,
+        hintVi: 'Gõ: `giam_gia_nguyen = int(float(giam_gia_str))`.',
+        solutionSnippet: `gia_bia_str = "85000"\nso_luong_str = "2"\ngiam_gia_str = "15500.75"\nghi_chu_str = ""\ngia_bia = int(gia_bia_str)\nso_luong = int(so_luong_str)\ngiam_gia_nguyen = int(float(giam_gia_str))\n`,
+        testCases: [
+          {
+            id: 'gs-l03-2',
+            descriptionVi: 'Biến giam_gia_nguyen có giá trị nguyên 15500',
+            isHidden: false,
+            pythonAssertCode: `assert type(ns.get("giam_gia_nguyen")) is int and ns.get("giam_gia_nguyen") == 15500, "Hãy dùng int(float(giam_gia_str)) để lấy 15500."`,
+          },
+        ],
+      },
+      {
+        id: 'm01-l03-step-3',
+        titleVi: 'Tính tổng tiền thanh toán',
+        instructionVi:
+          'Tính số tiền cần trả theo công thức `tong_thanh_toan = gia_bia * so_luong - giam_gia_nguyen`.',
+        syntaxTipVi: 'Thứ tự ưu tiên: nhân `*` chạy trước trừ `-`.',
+        focusMarker: '# Bước 3: Tính tong_thanh_toan',
+        scaffoldAppendCode: `# Bước 3: Tính tong_thanh_toan\n`,
+        hintVi: 'Gõ: `tong_thanh_toan = gia_bia * so_luong - giam_gia_nguyen`.',
+        solutionSnippet: `gia_bia_str = "85000"\nso_luong_str = "2"\ngiam_gia_str = "15500.75"\nghi_chu_str = ""\ngia_bia = int(gia_bia_str)\nso_luong = int(so_luong_str)\ngiam_gia_nguyen = int(float(giam_gia_str))\ntong_thanh_toan = gia_bia * so_luong - giam_gia_nguyen\n`,
+        astRules: { mustUseNodes: ['Assign', 'Call', 'BinOp'] },
+        testCases: [
+          {
+            id: 'gs-l03-3',
+            descriptionVi: 'Biến tong_thanh_toan bằng 154500',
+            isHidden: false,
+            pythonAssertCode: `assert ns.get("tong_thanh_toan") == 154500, "Biến tong_thanh_toan phải bằng 154500."`,
+          },
+        ],
+      },
+      {
+        id: 'm01-l03-step-4',
+        titleVi: 'Kiểm tra chuỗi rỗng bằng bool()',
+        instructionVi:
+          'Ép kiểu `ghi_chu_str` sang kiểu logic bằng `bool()` và lưu vào biến `co_ghi_chu`. Chuỗi rỗng `""` sẽ cho kết quả `False`.',
+        syntaxTipVi: 'Cú pháp: `co_gia_tri = bool(chuoi)`',
+        focusMarker: '# Bước 4: Ép ghi_chu_str sang bool() vào co_ghi_chu',
+        scaffoldAppendCode: `# Bước 4: Ép ghi_chu_str sang bool() vào co_ghi_chu\n`,
+        hintVi: 'Gõ: `co_ghi_chu = bool(ghi_chu_str)`.',
+        solutionSnippet: `gia_bia_str = "85000"\nso_luong_str = "2"\ngiam_gia_str = "15500.75"\nghi_chu_str = ""\ngia_bia = int(gia_bia_str)\nso_luong = int(so_luong_str)\ngiam_gia_nguyen = int(float(giam_gia_str))\ntong_thanh_toan = gia_bia * so_luong - giam_gia_nguyen\nco_ghi_chu = bool(ghi_chu_str)\n`,
+        testCases: [
+          {
+            id: 'gs-l03-4',
+            descriptionVi: 'Biến co_ghi_chu nhận False từ bool("")',
+            isHidden: false,
+            pythonAssertCode: `assert type(ns.get("co_ghi_chu")) is bool and ns.get("co_ghi_chu") is False, "Cần gán co_ghi_chu = bool(ghi_chu_str)."`,
+          },
+        ],
+      },
+      {
+        id: 'm01-l03-step-5',
+        titleVi: 'Ghép chuỗi str() và in 3 dòng hóa đơn',
+        instructionVi:
+          'Dùng `str(giam_gia_nguyen)` ghép bằng dấu `+` để in `"Mã giảm đã áp dụng: 15500đ"`, rồi in thêm `"Tổng thanh toán:"` (`154500`) và `"Có ghi chú giao hàng:"` (`False`).',
+        syntaxTipVi: 'Ghép chuỗi: `print("Nhãn: " + str(so) + "đ")`',
+        focusMarker: '# Bước 5: In 3 dòng kết quả',
+        scaffoldAppendCode: `# Bước 5: In 3 dòng kết quả\n`,
+        hintVi: 'Viết:\n`print("Mã giảm đã áp dụng: " + str(giam_gia_nguyen) + "đ")`\n`print("Tổng thanh toán:", tong_thanh_toan)`\n`print("Có ghi chú giao hàng:", co_ghi_chu)`',
+        solutionSnippet: `gia_bia_str = "85000"\nso_luong_str = "2"\ngiam_gia_str = "15500.75"\nghi_chu_str = ""\ngia_bia = int(gia_bia_str)\nso_luong = int(so_luong_str)\ngiam_gia_nguyen = int(float(giam_gia_str))\ntong_thanh_toan = gia_bia * so_luong - giam_gia_nguyen\nco_ghi_chu = bool(ghi_chu_str)\nprint("Mã giảm đã áp dụng: " + str(giam_gia_nguyen) + "đ")\nprint("Tổng thanh toán:", tong_thanh_toan)\nprint("Có ghi chú giao hàng:", co_ghi_chu)\n`,
+        astRules: { mustUseNodes: ['Assign', 'Call', 'BinOp'] },
+        testCases: [
+          {
+            id: 'gs-l03-5',
+            descriptionVi: 'In đủ 3 dòng hóa đơn chuẩn dùng đủ int/float/str/bool',
+            isHidden: false,
+            expectedStdoutContains: [
+              'Mã giảm đã áp dụng: 15500đ',
+              'Tổng thanh toán: 154500',
+              'Có ghi chú giao hàng: False',
+            ],
+          },
+        ],
+      },
+    ],
   },
 };
 

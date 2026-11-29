@@ -1,13 +1,50 @@
 import { useEffect, useRef } from 'react';
 import { basicSetup, EditorView } from 'codemirror';
-import { Compartment, EditorState, Prec, type Extension } from '@codemirror/state';
-import { keymap } from '@codemirror/view';
+import {
+  Compartment,
+  EditorState,
+  Prec,
+  StateEffect,
+  StateField,
+  type Extension,
+} from '@codemirror/state';
+import { Decoration, keymap, type DecorationSet } from '@codemirror/view';
 import { indentWithTab } from '@codemirror/commands';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { python } from '@codemirror/lang-python';
 import { oneDark } from '@codemirror/theme-one-dark';
 import { tags } from '@lezer/highlight';
 import type { ThemeMode } from '../hooks/useTheme';
+
+const setGuidedHighlightEffect = StateEffect.define<number | null>();
+
+function buildGuidedLineDecoration(
+  state: EditorState,
+  lineNumber: number | null,
+): DecorationSet {
+  if (lineNumber === null || lineNumber < 1 || lineNumber > state.doc.lines) {
+    return Decoration.none;
+  }
+  const line = state.doc.line(lineNumber);
+  return Decoration.set([
+    Decoration.line({ class: 'cm-guided-focus-line' }).range(line.from),
+  ]);
+}
+
+const guidedHighlightField = StateField.define<DecorationSet>({
+  create() {
+    return Decoration.none;
+  },
+  update(decorations, tr) {
+    for (const effect of tr.effects) {
+      if (effect.is(setGuidedHighlightEffect)) {
+        return buildGuidedLineDecoration(tr.state, effect.value);
+      }
+    }
+    return decorations.map(tr.changes);
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
 
 export interface CodeEditorProps {
   value: string;
@@ -17,6 +54,7 @@ export interface CodeEditorProps {
   readOnly?: boolean;
   theme?: ThemeMode;
   focusNonce?: number;
+  highlightLine?: number | null;
 }
 
 const colabDarkExtension: Extension = [
@@ -92,14 +130,17 @@ export function CodeEditor({
   readOnly = false,
   theme = 'dark',
   focusNonce = 0,
+  highlightLine = null,
 }: CodeEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const themeCompartmentRef = useRef<Compartment>(new Compartment());
+  const highlightLineRef = useRef<number | null>(highlightLine);
   const onChangeRef = useRef(onChange);
   const onRunShortcutRef = useRef(onRunShortcut);
   const onGradeShortcutRef = useRef(onGradeShortcut);
 
+  highlightLineRef.current = highlightLine;
   onChangeRef.current = onChange;
   onRunShortcutRef.current = onRunShortcut;
   onGradeShortcutRef.current = onGradeShortcut;
@@ -116,6 +157,7 @@ export function CodeEditor({
         basicSetup,
         python(),
         EditorView.lineWrapping,
+        guidedHighlightField,
         themeCompartment.of(
           theme === 'light' ? colabLightExtension : colabDarkExtension,
         ),
@@ -172,6 +214,11 @@ export function CodeEditor({
       state,
       parent: container,
     });
+    if (highlightLineRef.current !== null) {
+      view.dispatch({
+        effects: setGuidedHighlightEffect.of(highlightLineRef.current),
+      });
+    }
     viewRef.current = view;
 
     return () => {
@@ -199,9 +246,18 @@ export function CodeEditor({
     if (currentDoc !== value) {
       view.dispatch({
         changes: { from: 0, to: currentDoc.length, insert: value },
+        effects: setGuidedHighlightEffect.of(highlightLineRef.current),
       });
     }
   }, [value]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      effects: setGuidedHighlightEffect.of(highlightLine),
+    });
+  }, [highlightLine]);
 
   useEffect(() => {
     if (focusNonce > 0) {

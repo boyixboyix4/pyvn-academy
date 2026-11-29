@@ -58,6 +58,7 @@ export interface PythonRunnerState {
   reviewCode: (userCode: string, solutionCode: string) => void;
   submitStdin: (line: string) => void;
   stopExecution: () => void;
+  restartWorker: () => void;
   clearOutput: () => void;
   clearResults: () => void;
 }
@@ -100,11 +101,20 @@ export function usePythonRunner(): PythonRunnerState {
   const runIdRef = useRef<number>(0);
   const reviewIdRef = useRef<number>(0);
   const stopTimeoutRef = useRef<number | null>(null);
+  const autoRetryCountRef = useRef<number>(0);
+  const retryTimerRef = useRef<number | null>(null);
 
   const clearStopWatchdog = useCallback(() => {
     if (stopTimeoutRef.current !== null) {
       window.clearTimeout(stopTimeoutRef.current);
       stopTimeoutRef.current = null;
+    }
+  }, []);
+
+  const clearRetryTimer = useCallback(() => {
+    if (retryTimerRef.current !== null) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
     }
   }, []);
 
@@ -129,6 +139,7 @@ export function usePythonRunner(): PythonRunnerState {
 
   const spawnWorker = useCallback(() => {
     clearStopWatchdog();
+    clearRetryTimer();
 
     if (workerRef.current) {
       workerRef.current.terminate();
@@ -170,6 +181,9 @@ export function usePythonRunner(): PythonRunnerState {
       const msg = event.data;
 
       if (msg.type === 'status') {
+        if (msg.status === 'ready') {
+          autoRetryCountRef.current = 0;
+        }
         setStatus(msg.status);
         setStatusMessageVi(msg.messageVi);
         if (msg.pythonVersion) {
@@ -230,16 +244,100 @@ export function usePythonRunner(): PythonRunnerState {
       }
     };
 
-    worker.onerror = (event: ErrorEvent) => {
+    const reportWorkerError = (detailMessage: string) => {
       clearStopWatchdog();
-      setStatus('error');
-      setStatusMessageVi(
-        `Lỗi Web Worker: ${event.message || 'Không xác định'}`,
-      );
       setIsRunning(false);
       setIsGrading(false);
       setIsTracing(false);
       setWaitingForInput(false);
+
+      // Auto-retry once if boot fails transiently right when Service Worker claims clients
+      if (autoRetryCountRef.current < 1) {
+        autoRetryCountRef.current += 1;
+        setStatus('loading');
+        setStatusMessageVi(
+          'Đang thử kết nối lại Web Worker Python 3.14 (lần 2)...',
+        );
+        retryTimerRef.current = window.setTimeout(() => {
+          if (workerRef.current === worker) {
+            spawnWorker();
+          }
+        }, 800);
+        return;
+      }
+
+      setStatus('error');
+      setStatusMessageVi(detailMessage);
+    };
+
+    worker.onerror = (event: ErrorEvent) => {
+      const msg = (event.message || '').trim();
+      const loc =
+        event.filename && event.lineno
+          ? ` (${event.filename}:${event.lineno})`
+          : '';
+      if (msg) {
+        reportWorkerError(`Lỗi Web Worker: ${msg}${loc}`);
+        return;
+      }
+
+      // Empty ErrorEvent message typically means script fetch / MIME / COEP mismatch
+      const detectedWorkerUrl =
+        event.filename ||
+        (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function'
+          ? performance
+              .getEntriesByType('resource')
+              .find((entry) => entry.name.includes('pyodide.worker'))?.name
+          : undefined) ||
+        null;
+
+      if (detectedWorkerUrl && typeof fetch === 'function') {
+        const probePath = (() => {
+          try {
+            return new URL(detectedWorkerUrl, window.location.href).pathname;
+          } catch {
+            return detectedWorkerUrl;
+          }
+        })();
+        void fetch(detectedWorkerUrl, { cache: 'no-store' })
+          .then((resp) => {
+            if (workerRef.current !== worker) return;
+            const ct = resp.headers.get('content-type') || 'unknown';
+            if (!resp.ok) {
+              reportWorkerError(
+                `Không thể tải Web Worker Python (HTTP ${resp.status} tại ${probePath}). Hãy bấm "Thử khởi động lại Python" hoặc tải lại trang.`,
+              );
+              return;
+            }
+            if (!ct.includes('javascript') && !ct.includes('ecmascript')) {
+              reportWorkerError(
+                `Tệp Web Worker trả về sai định dạng (${ct}) do cache phiên bản cũ. Hãy tải lại trang (Ctrl+Shift+R).`,
+              );
+              return;
+            }
+            reportWorkerError(
+              `Lỗi khởi chạy ES Module Worker (${probePath}). Hãy bấm "Thử khởi động lại Python".`,
+            );
+          })
+          .catch((fetchErr) => {
+            if (workerRef.current !== worker) return;
+            const fetchMsg =
+              fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
+            reportWorkerError(
+              `Không thể nạp Web Worker Python (${fetchMsg || 'mất kết nối mạng hoặc bị trình duyệt chặn'}).`,
+            );
+          });
+      } else {
+        reportWorkerError(
+          'Không thể khởi chạy ES Module Web Worker Python (trình duyệt chặn script hoặc lỗi COOP/COEP). Hãy bấm "Thử khởi động lại Python".',
+        );
+      }
+    };
+
+    worker.onmessageerror = () => {
+      reportWorkerError(
+        'Lỗi truyền thông điệp giữa trình duyệt và Web Worker Python (messageerror). Hãy bấm "Thử khởi động lại Python".',
+      );
     };
 
     const initMessage: MainToWorkerMessage = {
@@ -250,16 +348,27 @@ export function usePythonRunner(): PythonRunnerState {
       stdinDataBuffer,
     };
     worker.postMessage(initMessage);
-  }, [appendOutputEntries, clearStopWatchdog, isCrossOriginIsolated]);
+  }, [
+    appendOutputEntries,
+    clearRetryTimer,
+    clearStopWatchdog,
+    isCrossOriginIsolated,
+  ]);
+
+  const restartWorker = useCallback(() => {
+    autoRetryCountRef.current = 1;
+    spawnWorker();
+  }, [spawnWorker]);
 
   useEffect(() => {
     spawnWorker();
     return () => {
       clearStopWatchdog();
+      clearRetryTimer();
       workerRef.current?.terminate();
       workerRef.current = null;
     };
-  }, [clearStopWatchdog, spawnWorker]);
+  }, [clearRetryTimer, clearStopWatchdog, spawnWorker]);
 
   const busy = isRunning || isGrading || isTracing;
 
@@ -470,6 +579,7 @@ export function usePythonRunner(): PythonRunnerState {
     reviewCode,
     submitStdin,
     stopExecution,
+    restartWorker,
     clearOutput,
     clearResults,
   };

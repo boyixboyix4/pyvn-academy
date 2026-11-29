@@ -181,6 +181,99 @@ input_calls = [
 assert len(input_calls) >= 5, "Cần sử dụng đủ 5 lệnh input() cho 5 dòng dữ liệu đầu vào."`,
       },
     ],
+    guidedSteps: [
+      {
+        id: 'm01-p01-step-1',
+        titleVi: 'Milestone 1: Đọc 5 thông tin đầu vào',
+        instructionVi:
+          'Gọi `input()` đọc 3 biến chuỗi (`dia_danh`, `phuong_tien`, `mon_dac_san`) rồi dùng `int(input())` đọc 2 biến số (`so_to`, `gia_moi_to`).',
+        syntaxTipVi: '3 dòng đầu dùng `input()`, 2 dòng cuối dùng `int(input())`.',
+        focusMarker: '# Milestone 1: Đọc 5 biến đầu vào',
+        starterCode: `# Dự án P1: Trò chơi điền từ Madlibs — Nhật ký du lịch Việt Nam\n# Milestone 1: Đọc 5 biến đầu vào\n`,
+        hintVi: 'Thứ tự biến: `dia_danh`, `phuong_tien`, `mon_dac_san`, `so_to = int(input())`, `gia_moi_to = int(input())`.',
+        solutionSnippet: `dia_danh = input()\nphuong_tien = input()\nmon_dac_san = input()\nso_to = int(input())\ngia_moi_to = int(input())\n`,
+        testCases: [
+          {
+            id: 'gs-p01-1',
+            descriptionVi: 'Đọc đủ 5 biến đầu vào đúng kiểu str/int',
+            isHidden: false,
+            stdinLines: ['Hội An', 'xe đạp', 'cao lầu', '3', '40000'],
+            pythonAssertCode: `assert ns.get("dia_danh") == "Hội An" and ns.get("phuong_tien") == "xe đạp" and ns.get("mon_dac_san") == "cao lầu", "Kiểm tra lại 3 biến chuỗi đầu."
+assert type(ns.get("so_to")) is int and ns.get("so_to") == 3 and type(ns.get("gia_moi_to")) is int and ns.get("gia_moi_to") == 40000, "so_to và gia_moi_to phải là int."`,
+          },
+        ],
+      },
+      {
+        id: 'm01-p01-step-2',
+        titleVi: 'Milestone 2: Tính tong_chi_phi',
+        instructionVi:
+          'Tính tổng tiền ẩm thực bằng phép nhân: `tong_chi_phi = so_to * gia_moi_to`.',
+        syntaxTipVi: 'Phép nhân hai biến số nguyên: `tong = a * b`',
+        focusMarker: '# Milestone 2: Tính tong_chi_phi = so_to * gia_moi_to',
+        scaffoldAppendCode: `# Milestone 2: Tính tong_chi_phi = so_to * gia_moi_to\n`,
+        hintVi: 'Gõ: `tong_chi_phi = so_to * gia_moi_to`.',
+        solutionSnippet: `dia_danh = input()\nphuong_tien = input()\nmon_dac_san = input()\nso_to = int(input())\ngia_moi_to = int(input())\ntong_chi_phi = so_to * gia_moi_to\n`,
+        astRules: { mustUseNodes: ['Assign', 'Call', 'BinOp'] },
+        testCases: [
+          {
+            id: 'gs-p01-2',
+            descriptionVi: 'Tính đúng tong_chi_phi = 120000',
+            isHidden: false,
+            stdinLines: ['Hội An', 'xe đạp', 'cao lầu', '3', '40000'],
+            pythonAssertCode: `assert ns.get("tong_chi_phi") == 120000, "tong_chi_phi phải bằng so_to * gia_moi_to."`,
+          },
+        ],
+      },
+      {
+        id: 'm01-p01-step-3',
+        titleVi: 'Milestone 3: In tiêu đề & câu mở đầu hành trình',
+        instructionVi:
+          'In dòng tiêu đề `=== NHẬT KÝ MADLIBS DU LỊCH ===` rồi dùng `f-string` in `Chuyến đi: Khám phá <dia_danh> bằng <phuong_tien>.` (nhớ dấu chấm cuối câu).',
+        syntaxTipVi: 'Cú pháp: `print(f"Chuyến đi: Khám phá {dia_danh} bằng {phuong_tien}.")`',
+        focusMarker: '# Milestone 3: In tiêu đề và dòng Chuyến đi',
+        scaffoldAppendCode: `# Milestone 3: In tiêu đề và dòng Chuyến đi\n`,
+        hintVi: 'Viết:\n`print("=== NHẬT KÝ MADLIBS DU LỊCH ===")`\n`print(f"Chuyến đi: Khám phá {dia_danh} bằng {phuong_tien}.")`',
+        solutionSnippet: `dia_danh = input()\nphuong_tien = input()\nmon_dac_san = input()\nso_to = int(input())\ngia_moi_to = int(input())\ntong_chi_phi = so_to * gia_moi_to\nprint("=== NHẬT KÝ MADLIBS DU LỊCH ===")\nprint(f"Chuyến đi: Khám phá {dia_danh} bằng {phuong_tien}.")\n`,
+        testCases: [
+          {
+            id: 'gs-p01-3',
+            descriptionVi: 'In đúng tiêu đề và câu mở đầu hành trình',
+            isHidden: false,
+            stdinLines: ['Hội An', 'xe đạp', 'cao lầu', '3', '40000'],
+            expectedStdoutContains: [
+              '=== NHẬT KÝ MADLIBS DU LỊCH ===',
+              'Chuyến đi: Khám phá Hội An bằng xe đạp.',
+            ],
+          },
+        ],
+      },
+      {
+        id: 'm01-p01-step-4',
+        titleVi: 'Milestone 4: In kỷ lục ẩm thực & tổng thiệt hại',
+        instructionVi:
+          'Hoàn thiện dự án bằng 2 lệnh `print(f"...")`: `Kỷ lục ẩm thực: Ăn hết {so_to} phần {mon_dac_san}!` và `Tổng thiệt hại: {tong_chi_phi} VNĐ`.',
+        syntaxTipVi: 'Giữ nguyên dấu `!` cuối dòng kỷ lục và chữ `VNĐ` cuối dòng tổng.',
+        focusMarker: '# Milestone 4: In Kỷ lục ẩm thực và Tổng thiệt hại',
+        scaffoldAppendCode: `# Milestone 4: In Kỷ lục ẩm thực và Tổng thiệt hại\n`,
+        hintVi: 'Viết:\n`print(f"Kỷ lục ẩm thực: Ăn hết {so_to} phần {mon_dac_san}!")`\n`print(f"Tổng thiệt hại: {tong_chi_phi} VNĐ")`',
+        solutionSnippet: `dia_danh = input()\nphuong_tien = input()\nmon_dac_san = input()\nso_to = int(input())\ngia_moi_to = int(input())\ntong_chi_phi = so_to * gia_moi_to\nprint("=== NHẬT KÝ MADLIBS DU LỊCH ===")\nprint(f"Chuyến đi: Khám phá {dia_danh} bằng {phuong_tien}.")\nprint(f"Kỷ lục ẩm thực: Ăn hết {so_to} phần {mon_dac_san}!")\nprint(f"Tổng thiệt hại: {tong_chi_phi} VNĐ")\n`,
+        astRules: { mustUseNodes: ['Assign', 'Call', 'JoinedStr', 'BinOp'] },
+        testCases: [
+          {
+            id: 'gs-p01-4',
+            descriptionVi: 'Xuất đầy đủ 4 dòng Nhật ký Madlibs hoàn chỉnh',
+            isHidden: false,
+            stdinLines: ['Hội An', 'xe đạp', 'cao lầu', '3', '40000'],
+            expectedStdoutContains: [
+              '=== NHẬT KÝ MADLIBS DU LỊCH ===',
+              'Chuyến đi: Khám phá Hội An bằng xe đạp.',
+              'Kỷ lục ẩm thực: Ăn hết 3 phần cao lầu!',
+              'Tổng thiệt hại: 120000 VNĐ',
+            ],
+          },
+        ],
+      },
+    ],
   },
 };
 

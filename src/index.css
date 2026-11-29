@@ -125,3 +125,9 @@ html.theme-transitioning * {
   transition: background-color 240ms ease, border-color 240ms ease,
     color 240ms ease;
 }
+
+/* CodeMirror 6 Guided Step focus line indicator */
+.cm-guided-focus-line {
+  background-color: color-mix(in srgb, var(--accent-colab) 14%, transparent) !important;
+  box-shadow: inset 3px 0 0 var(--accent-colab);
+}

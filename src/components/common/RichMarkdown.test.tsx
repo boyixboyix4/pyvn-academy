@@ -58,4 +58,28 @@ print("Xin chào PyVN")
     expect(container.textContent).not.toContain('`');
     expect(screen.getByText('tien_mon').tagName).toBe('CODE');
   });
+
+  it('render sạch blockquote Quy tắc vàng, inline code trong in đậm (**... (`str`)**), italic chứa phép * và math đơn $...$', () => {
+    const md = `> **Quy tắc vàng:** Kết quả trả về từ \`input()\` **luôn luôn là chuỗi (\`str\`)**, ngay cả khi người dùng gõ chữ số.
+
+\`int(float("15.8"))\` $\\rightarrow$ \`15\` và $2^3 = 8$, $\\pi \\approx 3.14$, $\\sqrt{x}$.
+
+1. Đọc 3 dòng:
+   - Dòng 1: \`ten_mon\`
+2. Tính tích *(ví dụ: \`so_luong * don_gia\`)* trong **f-string (\`f"..."\`)**.
+`;
+    const { container } = render(<RichMarkdown content={md} />);
+    const fullText = container.textContent ?? '';
+
+    expect(container.querySelector('blockquote')).toBeInTheDocument();
+    expect(fullText).not.toContain('**');
+    expect(fullText).not.toContain('`');
+    expect(fullText).not.toContain('$');
+    expect(fullText).not.toContain('->');
+    expect(fullText).toContain('→');
+    expect(fullText).toContain('π ≈ 3.14');
+    expect(fullText).toContain('√x');
+    expect(screen.getByText('str').tagName).toBe('CODE');
+    expect(screen.getByText('so_luong * don_gia').tagName).toBe('CODE');
+  });
 });

@@ -91,6 +91,15 @@ function ScratchpadInner({
         </div>
 
         <div className="flex items-center gap-1.5">
+          {runner.status === 'error' && (
+            <button
+              type="button"
+              onClick={runner.restartWorker}
+              className="rounded-md bg-[var(--accent-danger-solid)] px-2 py-1 text-[11px] font-semibold text-white hover:opacity-90"
+            >
+              Khởi động lại
+            </button>
+          )}
           <button
             type="button"
             onClick={runner.stopExecution}

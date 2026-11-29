@@ -30,6 +30,26 @@ export const LessonTestCaseSchema = z.object({
 });
 export type LessonTestCase = z.infer<typeof LessonTestCaseSchema>;
 
+export const AstRulesSchema = z.object({
+  mustUseNodes: z.array(z.string()).optional(),
+  forbidHardcodedOutput: z.boolean().optional(),
+});
+
+export const GuidedStepSchema = z.object({
+  id: z.string().min(1),
+  titleVi: z.string().min(1),
+  instructionVi: z.string().min(5),
+  syntaxTipVi: z.string().min(1).optional(),
+  focusMarker: z.string().min(1).optional(),
+  starterCode: z.string().optional(),
+  scaffoldAppendCode: z.string().optional(),
+  hintVi: z.string().min(1),
+  solutionSnippet: z.string().min(1),
+  astRules: AstRulesSchema.optional(),
+  testCases: z.array(LessonTestCaseSchema).min(1),
+});
+export type GuidedStepSpec = z.infer<typeof GuidedStepSchema>;
+
 export const LessonSpecSchema = z.object({
   id: z.string().regex(/^m\d{2}-(l|p)\d{2}-[a-z0-9-]+$/),
   moduleId: z.string().regex(/^m\d{2}-[a-z0-9-]+$/),
@@ -64,13 +84,9 @@ export const LessonSpecSchema = z.object({
     starterFiles: z.record(z.string(), z.string()),
     solutionCode: z.string().min(1),
     progressiveHintsVi: z.tuple([z.string().min(1), z.string().min(1), z.string().min(1)]),
-    astRules: z
-      .object({
-        mustUseNodes: z.array(z.string()).optional(),
-        forbidHardcodedOutput: z.boolean().optional(),
-      })
-      .optional(),
+    astRules: AstRulesSchema.optional(),
     testCases: z.array(LessonTestCaseSchema).min(1),
+    guidedSteps: z.array(GuidedStepSchema).min(2).optional(),
   }),
 });
 

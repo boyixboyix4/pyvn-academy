@@ -168,6 +168,115 @@ print_calls = [
 assert has_end and len(print_calls) >= 6, 'Cần dùng hai lệnh print() liên tiếp kết hợp tham số end=" " để ghép dòng trạng thái.'`,
       },
     ],
+    guidedSteps: [
+      {
+        id: 'm01-l01-step-1',
+        titleVi: 'In dòng tiêu đề quán',
+        instructionVi:
+          'Bắt đầu bằng việc in chính xác tiêu đề `=== QUÁN CÀ PHÊ SÁNG VIỆT ===` ra màn hình bằng hàm `print()`. Văn bản bắt buộc phải nằm trong cặp nháy kép `"..."`.',
+        syntaxTipVi: 'Cú pháp: `print("Văn bản muốn in")`',
+        focusMarker: '# Bước 1: In tiêu đề quán ở dòng dưới',
+        starterCode: `# Phiếu chào mừng Quán Cà Phê Sáng Việt\n# Bước 1: In tiêu đề quán ở dòng dưới\n`,
+        hintVi: 'Gõ: `print("=== QUÁN CÀ PHÊ SÁNG VIỆT ===")` ngay dưới dòng chú thích Bước 1.',
+        solutionSnippet: `print("=== QUÁN CÀ PHÊ SÁNG VIỆT ===")\n`,
+        testCases: [
+          {
+            id: 'gs-l01-1',
+            descriptionVi: 'In đúng tiêu đề === QUÁN CÀ PHÊ SÁNG VIỆT ===',
+            isHidden: false,
+            expectedStdoutContains: ['=== QUÁN CÀ PHÊ SÁNG VIỆT ==='],
+          },
+        ],
+      },
+      {
+        id: 'm01-l01-step-2',
+        titleVi: 'Ngăn cách giá trị bằng sep=" - "',
+        instructionVi:
+          'Giữ nguyên dòng code Bước 1. Ở cuối tệp, thêm một lệnh `print()` truyền 3 giá trị `"Cà phê sữa đá"`, `25000`, `"VNĐ"` kèm tham số `sep=" - "`.',
+        syntaxTipVi: 'Cú pháp: `print(gt1, gt2, gt3, sep=" - ")`',
+        focusMarker: '# Bước 2: In dòng món uống dùng sep=" - "',
+        scaffoldAppendCode: `# Bước 2: In dòng món uống dùng sep=" - "\n`,
+        hintVi: 'Truyền đủ 3 đối số rồi đặt `sep=" - "` ở cuối ngoặc: `print("Cà phê sữa đá", 25000, "VNĐ", sep=" - ")`.',
+        solutionSnippet: `print("=== QUÁN CÀ PHÊ SÁNG VIỆT ===")\nprint("Cà phê sữa đá", 25000, "VNĐ", sep=" - ")\n`,
+        testCases: [
+          {
+            id: 'gs-l01-2',
+            descriptionVi: 'In đúng món uống ngăn cách bởi " - " dùng tham số sep',
+            isHidden: false,
+            expectedStdoutContains: [
+              '=== QUÁN CÀ PHÊ SÁNG VIỆT ===',
+              'Cà phê sữa đá - 25000 - VNĐ',
+            ],
+            pythonAssertCode: `import ast\ntree = ast.parse(user_source)\nassert any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "print" and any(k.arg == "sep" for k in n.keywords) for n in ast.walk(tree)), 'Cần truyền tham số sep=" - " vào print().'`,
+          },
+        ],
+      },
+      {
+        id: 'm01-l01-step-3',
+        titleVi: 'Tính toán trực tiếp trong print()',
+        instructionVi:
+          'Thêm dòng `print()` in `"Tổng 2 ly:"` kèm phép nhân `25000 * 2` (viết biểu thức toán học, không tự gõ cứng số `50000`).',
+        syntaxTipVi: 'Cú pháp: `print("Nhãn:", so_a * so_b)`',
+        focusMarker: '# Bước 3: In Tổng 2 ly bằng phép tính 25000 * 2',
+        scaffoldAppendCode: `# Bước 3: In Tổng 2 ly bằng phép tính 25000 * 2\n`,
+        hintVi: 'Viết `print("Tổng 2 ly:", 25000 * 2)` — Python sẽ tự tính ra `50000`.',
+        solutionSnippet: `print("=== QUÁN CÀ PHÊ SÁNG VIỆT ===")\nprint("Cà phê sữa đá", 25000, "VNĐ", sep=" - ")\nprint("Tổng 2 ly:", 25000 * 2)\n`,
+        astRules: { mustUseNodes: ['Call', 'BinOp'] },
+        testCases: [
+          {
+            id: 'gs-l01-3',
+            descriptionVi: 'Tính đúng Tổng 2 ly: 50000 bằng phép toán nhân',
+            isHidden: false,
+            expectedStdoutContains: ['Tổng 2 ly: 50000'],
+          },
+        ],
+      },
+      {
+        id: 'm01-l01-step-4',
+        titleVi: 'In thông tin phí giao hàng',
+        instructionVi:
+          'Thêm một dòng `print()` truyền 3 giá trị `"Phí giao hàng:"`, số nguyên `0`, và `"VNĐ"` để tạo ra `Phí giao hàng: 0 VNĐ`.',
+        syntaxTipVi: 'Mặc định `print()` tự chèn dấu cách `" "` giữa các giá trị.',
+        focusMarker: '# Bước 4: In Phí giao hàng: 0 VNĐ',
+        scaffoldAppendCode: `# Bước 4: In Phí giao hàng: 0 VNĐ\n`,
+        hintVi: 'Gõ: `print("Phí giao hàng:", 0, "VNĐ")`.',
+        solutionSnippet: `print("=== QUÁN CÀ PHÊ SÁNG VIỆT ===")\nprint("Cà phê sữa đá", 25000, "VNĐ", sep=" - ")\nprint("Tổng 2 ly:", 25000 * 2)\nprint("Phí giao hàng:", 0, "VNĐ")\n`,
+        testCases: [
+          {
+            id: 'gs-l01-4',
+            descriptionVi: 'In chính xác dòng Phí giao hàng: 0 VNĐ',
+            isHidden: false,
+            expectedStdoutContains: ['Phí giao hàng: 0 VNĐ'],
+          },
+        ],
+      },
+      {
+        id: 'm01-l01-step-5',
+        titleVi: 'Ghép 2 lệnh print() cùng dòng với end=" "',
+        instructionVi:
+          'Dùng **2 lệnh `print()` liên tiếp**: lệnh đầu in `"Trạng thái:"` kèm `end=" "`, lệnh sau in `"Sẵn sàng phục vụ!"` để ghép thành `Trạng thái: Sẵn sàng phục vụ!`.',
+        syntaxTipVi: 'Cú pháp: `print("Phần 1", end=" ")` rồi dòng sau `print("Phần 2")`',
+        focusMarker: '# Bước 5: Ghép dòng trạng thái bằng end=" "',
+        scaffoldAppendCode: `# Bước 5: Ghép dòng trạng thái bằng end=" "\n`,
+        hintVi: 'Viết 2 dòng:\n`print("Trạng thái:", end=" ")`\n`print("Sẵn sàng phục vụ!")`',
+        solutionSnippet: `print("=== QUÁN CÀ PHÊ SÁNG VIỆT ===")\nprint("Cà phê sữa đá", 25000, "VNĐ", sep=" - ")\nprint("Tổng 2 ly:", 25000 * 2)\nprint("Phí giao hàng:", 0, "VNĐ")\nprint("Trạng thái:", end=" ")\nprint("Sẵn sàng phục vụ!")\n`,
+        astRules: { mustUseNodes: ['Call', 'BinOp'] },
+        testCases: [
+          {
+            id: 'gs-l01-5',
+            descriptionVi: 'Hoàn tất đủ 5 dòng phiếu chào mừng chuẩn',
+            isHidden: false,
+            expectedStdoutContains: [
+              '=== QUÁN CÀ PHÊ SÁNG VIỆT ===',
+              'Cà phê sữa đá - 25000 - VNĐ',
+              'Tổng 2 ly: 50000',
+              'Phí giao hàng: 0 VNĐ',
+              'Trạng thái: Sẵn sàng phục vụ!',
+            ],
+          },
+        ],
+      },
+    ],
   },
 };
 

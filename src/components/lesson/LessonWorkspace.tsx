@@ -27,7 +27,7 @@ import {
   extractWebAudioFrequency,
   playAlarmTone,
 } from '../../utils/webAudio';
-import type { AstReviewTip, VfsMode, ViErrorInfo } from '../../workers/protocol';
+import type { AstReviewTip, GradeResult, VfsMode, ViErrorInfo } from '../../workers/protocol';
 import { CodeEditor } from '../CodeEditor';
 import { TerminalPanel } from '../TerminalPanel';
 import {
@@ -41,6 +41,7 @@ import {
   extractHtmlWidgetsFromOutputs,
 } from './DomSandboxPanel';
 import { FileExplorer } from './FileExplorer';
+import { GuidedStepsPanel } from './GuidedStepsPanel';
 import { HintAccordion } from './HintAccordion';
 import { ParsonsPanel } from './ParsonsPanel';
 import { StepVisualizerPanel } from './StepVisualizerPanel';
@@ -122,6 +123,20 @@ export function LessonWorkspace({
   const [exerciseTimerToggleNonce, setExerciseTimerToggleNonce] =
     useState<number>(0);
   const [editorFocusNonce, setEditorFocusNonce] = useState<number>(0);
+  const [challengeMode, setChallengeMode] = useState<'guided' | 'full'>(() => {
+    const steps = lesson.codingChallenge.guidedSteps ?? [];
+    if (steps.length === 0) return 'full';
+    const saved = loadLessonProgress(
+      lesson.id,
+      lesson.codingChallenge.starterFiles,
+    ).challengeMode;
+    return saved ?? (/-p\d{2}-/.test(lesson.id) ? 'full' : 'guided');
+  });
+  const [activeGuidedStepIndex, setActiveGuidedStepIndex] = useState<number>(0);
+  const [stepGradeOutcome, setStepGradeOutcome] = useState<{
+    stepId: string;
+    grade: GradeResult;
+  } | null>(null);
 
   const lastAudioSignatureRef = useRef<string>('');
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
@@ -133,6 +148,9 @@ export function LessonWorkspace({
   const lastTrackedGradeRef = useRef<object | null>(null);
   const lastHandledFailGradeRef = useRef<object | null>(null);
   const typedThisLessonRef = useRef<boolean>(false);
+  const pendingGradeTargetRef = useRef<
+    { kind: 'full' } | { kind: 'step'; stepIndex: number; stepId: string }
+  >({ kind: 'full' });
 
   const isMac = useMemo(() => isMacPlatform(), []);
   const runShortcut = getShortcutLabel('run', isMac);
@@ -147,6 +165,21 @@ export function LessonWorkspace({
   const supportsWebAudio = lesson.runtimeRequirements.includes('web_audio');
   const supportsDomSandbox = lesson.moduleId === 'm11-gui-track';
   const supportsLivePokeApi = lesson.id === 'm10-p20-pokedex-api';
+  const guidedSteps = useMemo(
+    () => lesson.codingChallenge.guidedSteps ?? [],
+    [lesson.codingChallenge.guidedSteps],
+  );
+  const hasGuidedSteps = guidedSteps.length > 0;
+  const effectiveChallengeMode: 'guided' | 'full' = hasGuidedSteps
+    ? challengeMode
+    : 'full';
+  const activeGuidedStep =
+    guidedSteps[
+      Math.min(
+        Math.max(0, activeGuidedStepIndex),
+        Math.max(0, guidedSteps.length - 1),
+      )
+    ] ?? null;
 
   // Reload saved progress when switching lessons
   useEffect(() => {
@@ -154,7 +187,39 @@ export function LessonWorkspace({
       lesson.id,
       lesson.codingChallenge.starterFiles,
     );
+    const steps = lesson.codingChallenge.guidedSteps ?? [];
+    const defaultMode: 'guided' | 'full' =
+      steps.length === 0
+        ? 'full'
+        : loaded.challengeMode ??
+          (/-p\d{2}-/.test(lesson.id) ? 'full' : 'guided');
+    const doneSet = new Set(loaded.completedGuidedSteps ?? []);
+    const firstPendingIdx = steps.findIndex((s) => !doneSet.has(s.id));
+    const initialStepIdx =
+      steps.length === 0
+        ? 0
+        : firstPendingIdx === -1
+          ? steps.length - 1
+          : firstPendingIdx;
+
+    // If entering a lesson in guided mode untouched, show focused Step 1 scaffold cleanly
+    if (
+      steps.length > 0 &&
+      defaultMode === 'guided' &&
+      steps[0]?.starterCode &&
+      loaded.savedFiles['main.py'] === lesson.codingChallenge.starterFiles['main.py']
+    ) {
+      loaded.savedFiles = {
+        ...loaded.savedFiles,
+        'main.py': steps[0].starterCode,
+      };
+    }
+
     setProgress(loaded);
+    setChallengeMode(defaultMode);
+    setActiveGuidedStepIndex(initialStepIdx);
+    setStepGradeOutcome(null);
+    pendingGradeTargetRef.current = { kind: 'full' };
     setActiveFile('main.py');
     setActiveTier('concept');
     setActiveOutputTab('terminal');
@@ -206,11 +271,42 @@ export function LessonWorkspace({
   const mainPyCode = progress.savedFiles['main.py'] ?? '';
   const isBusy = runner.isRunning || runner.isGrading || runner.isTracing;
 
-  // Mark codingPassed and record refactor/solve time when grade succeeds;
-  // track consecutive fails and auto-unlock progressive hints 1 -> 2 when failing.
+  // Route grading outcome to Guided Step state or Full Lesson state cleanly.
   useEffect(() => {
     const grade = runner.gradeResult;
     if (!grade) return;
+
+    const pendingTarget = pendingGradeTargetRef.current;
+    if (pendingTarget.kind === 'step') {
+      if (lastTrackedGradeRef.current === grade) return;
+      lastTrackedGradeRef.current = grade;
+
+      setStepGradeOutcome({ stepId: pendingTarget.stepId, grade });
+
+      if (grade.passed) {
+        setProgress((prev) => {
+          const prevDone = prev.completedGuidedSteps ?? [];
+          if (prevDone.includes(pendingTarget.stepId)) {
+            return prev;
+          }
+          return {
+            ...prev,
+            completedGuidedSteps: [...prevDone, pendingTarget.stepId],
+          };
+        });
+
+        // Final guided step passed -> seamlessly verify complete lesson challenge to award full completion
+        if (pendingTarget.stepIndex >= guidedSteps.length - 1) {
+          pendingGradeTargetRef.current = { kind: 'full' };
+          runner.gradeCode(
+            mainPyCode,
+            lesson.codingChallenge,
+            progress.savedFiles,
+          );
+        }
+      }
+      return;
+    }
 
     if (!grade.passed) {
       if (lastHandledFailGradeRef.current === grade) return;
@@ -247,10 +343,12 @@ export function LessonWorkspace({
     setCodingPassedNonce((prev) => prev + 1);
     runner.reviewCode(mainPyCode, lesson.codingChallenge.solutionCode);
   }, [
-    lesson.codingChallenge.solutionCode,
+    guidedSteps.length,
+    lesson.codingChallenge,
     lesson.id,
     mainPyCode,
     progress.codingPassed,
+    progress.savedFiles,
     runner,
   ]);
 
@@ -289,11 +387,36 @@ export function LessonWorkspace({
       case 'grade': {
         setActiveTier('challenge');
         onSuggestLayoutForTier('challenge');
-        runner.gradeCode(
-          mainPyCode,
-          lesson.codingChallenge,
-          progress.savedFiles,
-        );
+        if (effectiveChallengeMode === 'guided' && activeGuidedStep) {
+          pendingGradeTargetRef.current = {
+            kind: 'step',
+            stepIndex: activeGuidedStepIndex,
+            stepId: activeGuidedStep.id,
+          };
+          runner.gradeCode(
+            mainPyCode,
+            {
+              promptVi: activeGuidedStep.instructionVi,
+              starterFiles: progress.savedFiles,
+              solutionCode: activeGuidedStep.solutionSnippet,
+              progressiveHintsVi: [
+                activeGuidedStep.hintVi,
+                activeGuidedStep.hintVi,
+                activeGuidedStep.hintVi,
+              ],
+              astRules: activeGuidedStep.astRules,
+              testCases: activeGuidedStep.testCases,
+            },
+            progress.savedFiles,
+          );
+        } else {
+          pendingGradeTargetRef.current = { kind: 'full' };
+          runner.gradeCode(
+            mainPyCode,
+            lesson.codingChallenge,
+            progress.savedFiles,
+          );
+        }
         break;
       }
       case 'openVariables': {
@@ -501,13 +624,27 @@ export function LessonWorkspace({
   };
 
   const handleResetFiles = () => {
+    const starterMain =
+      effectiveChallengeMode === 'guided' && guidedSteps[0]?.starterCode
+        ? guidedSteps[0].starterCode
+        : lesson.codingChallenge.starterFiles['main.py'] ?? '';
     setProgress((prev) => ({
       ...prev,
-      savedFiles: { ...lesson.codingChallenge.starterFiles },
+      savedFiles: {
+        ...lesson.codingChallenge.starterFiles,
+        'main.py': starterMain,
+      },
     }));
     setActiveFile('main.py');
+    setActiveGuidedStepIndex(0);
+    setStepGradeOutcome(null);
+    pendingGradeTargetRef.current = { kind: 'full' };
     runner.clearResults();
-    setResetToast('Đã khôi phục toàn bộ tệp về mã khung ban đầu.');
+    setResetToast(
+      effectiveChallengeMode === 'guided'
+        ? 'Đã khôi phục khung Bước 1 cho chế độ Từng bước.'
+        : 'Đã khôi phục toàn bộ tệp về mã khung ban đầu.',
+    );
     setTimeout(() => setResetToast(null), 2500);
   };
 
@@ -525,11 +662,143 @@ export function LessonWorkspace({
     });
   };
 
+  const gradeCurrentGuidedStep = () => {
+    if (!activeGuidedStep || runner.status !== 'ready' || isBusy) return;
+    pendingGradeTargetRef.current = {
+      kind: 'step',
+      stepIndex: activeGuidedStepIndex,
+      stepId: activeGuidedStep.id,
+    };
+    runner.gradeCode(
+      mainPyCode,
+      {
+        promptVi: activeGuidedStep.instructionVi,
+        starterFiles: progress.savedFiles,
+        solutionCode: activeGuidedStep.solutionSnippet,
+        progressiveHintsVi: [
+          activeGuidedStep.hintVi,
+          activeGuidedStep.hintVi,
+          activeGuidedStep.hintVi,
+        ],
+        astRules: activeGuidedStep.astRules,
+        testCases: activeGuidedStep.testCases,
+      },
+      progress.savedFiles,
+    );
+  };
+
   const handleGrade = () => {
     setActiveTier('challenge');
     onSuggestLayoutForTier('challenge');
+    if (effectiveChallengeMode === 'guided' && activeGuidedStep) {
+      gradeCurrentGuidedStep();
+      return;
+    }
+    pendingGradeTargetRef.current = { kind: 'full' };
     runner.gradeCode(mainPyCode, lesson.codingChallenge, progress.savedFiles);
   };
+
+  const handleSwitchChallengeMode = (nextMode: 'guided' | 'full') => {
+    if (!hasGuidedSteps || nextMode === effectiveChallengeMode) return;
+    setChallengeMode(nextMode);
+    setStepGradeOutcome(null);
+    setProgress((prev) => {
+      const nextFiles = { ...prev.savedFiles };
+      const fullStarter = lesson.codingChallenge.starterFiles['main.py'] ?? '';
+      const guidedStarter = guidedSteps[0]?.starterCode ?? '';
+      if (
+        nextMode === 'guided' &&
+        guidedStarter &&
+        (prev.savedFiles['main.py'] ?? '').trim() === fullStarter.trim()
+      ) {
+        nextFiles['main.py'] = guidedStarter;
+      } else if (
+        nextMode === 'full' &&
+        guidedStarter &&
+        (prev.savedFiles['main.py'] ?? '').trim() === guidedStarter.trim()
+      ) {
+        nextFiles['main.py'] = fullStarter;
+      }
+      return {
+        ...prev,
+        challengeMode: nextMode,
+        savedFiles: nextFiles,
+      };
+    });
+  };
+
+  const handleAdvanceGuidedStep = () => {
+    const nextIdx = activeGuidedStepIndex + 1;
+    const nextStep = guidedSteps[nextIdx];
+    if (!nextStep) return;
+
+    const appendText =
+      nextStep.scaffoldAppendCode ??
+      (nextStep.focusMarker ? `${nextStep.focusMarker}\n` : '');
+    if (
+      appendText &&
+      nextStep.focusMarker &&
+      !mainPyCode.includes(nextStep.focusMarker)
+    ) {
+      const merged = `${mainPyCode.trimEnd()}\n\n${appendText}`;
+      updateFileContent('main.py', merged);
+    }
+
+    setStepGradeOutcome(null);
+    setActiveGuidedStepIndex(nextIdx);
+    setEditorFocusNonce((n) => n + 1);
+  };
+
+  const handleResetGuidedStepScaffold = () => {
+    if (!activeGuidedStep) return;
+    if (activeGuidedStepIndex === 0 && activeGuidedStep.starterCode) {
+      if (!mainPyCode.trim()) {
+        updateFileContent('main.py', activeGuidedStep.starterCode);
+      } else if (
+        activeGuidedStep.focusMarker &&
+        !mainPyCode.includes(activeGuidedStep.focusMarker)
+      ) {
+        updateFileContent(
+          'main.py',
+          `${mainPyCode.trimEnd()}\n\n${activeGuidedStep.focusMarker}\n`,
+        );
+      }
+    } else if (
+      activeGuidedStep.focusMarker &&
+      !mainPyCode.includes(activeGuidedStep.focusMarker)
+    ) {
+      const appendText =
+        activeGuidedStep.scaffoldAppendCode ??
+        `${activeGuidedStep.focusMarker}\n`;
+      updateFileContent('main.py', `${mainPyCode.trimEnd()}\n\n${appendText}`);
+    }
+    setEditorFocusNonce((n) => n + 1);
+  };
+
+  const guidedHighlightLine = useMemo(() => {
+    if (
+      activeTier !== 'challenge' ||
+      !hasGuidedSteps ||
+      effectiveChallengeMode !== 'guided' ||
+      !activeGuidedStep?.focusMarker ||
+      activeFile !== 'main.py'
+    ) {
+      return null;
+    }
+    const lines = mainPyCode.replace(/\r\n/g, '\n').split('\n');
+    const markerIdx = lines.findIndex((line) =>
+      line.includes(activeGuidedStep.focusMarker!),
+    );
+    if (markerIdx === -1) return null;
+    return markerIdx + 1 < lines.length ? markerIdx + 2 : markerIdx + 1;
+  }, [
+    activeFile,
+    activeGuidedStep,
+    activeTier,
+    effectiveChallengeMode,
+    hasGuidedSteps,
+    mainPyCode,
+  ]);
 
   const handleTrace = () => {
     setTerminalCollapsed(false);
@@ -686,68 +955,155 @@ export function LessonWorkspace({
 
       {activeTier === 'challenge' && (
         <div className="space-y-4">
-          <VisualChallengeCanvas
-            lesson={lesson}
-            gradeResult={runner.gradeResult}
-          />
-
-          {passBannerVisible && progress.codingPassed && (
-            <div
-              data-testid="lesson-pass-celebration"
-              role="status"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent-success)]/55 bg-[var(--accent-success-soft)] px-4 py-2.5 text-xs text-[var(--text-primary)]"
-            >
-              <span>
-                🎉 <strong className="text-[var(--accent-success)]">Chúc mừng bạn đã Pass 100%!</strong>{' '}
-                Đã ghi nhận tiến độ hoàn thành và mở khóa chuyển sang bài tiếp theo.
+          {hasGuidedSteps && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs">
+              <span className="font-medium text-[var(--text-secondary)]">
+                Chế độ thực hành:
               </span>
-              <button
-                type="button"
-                onClick={handleOpenCodeDiff}
-                className="rounded-md bg-[var(--accent-colab-solid)] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:opacity-90"
-              >
-                So sánh lời giải
-              </button>
+              <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5">
+                <button
+                  type="button"
+                  data-testid="challenge-mode-guided-btn"
+                  onClick={() => handleSwitchChallengeMode('guided')}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                    effectiveChallengeMode === 'guided'
+                      ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  ✦ Từng bước (freeCodeCamp)
+                </button>
+                <button
+                  type="button"
+                  data-testid="challenge-mode-full-btn"
+                  onClick={() => handleSwitchChallengeMode('full')}
+                  className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                    effectiveChallengeMode === 'full'
+                      ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  ⊞ Làm trọn bài
+                </button>
+              </div>
             </div>
           )}
 
-          {runner.gradeResult && !runner.gradeResult.passed && !runner.isGrading && (
-            <AutoHintFailCard
-              gradeResult={runner.gradeResult}
-              testCases={lesson.codingChallenge.testCases}
-              hints={lesson.codingChallenge.progressiveHintsVi}
-              failCount={failCount}
-              unlockedHintLevel={progress.unlockedHintLevel}
-              onUnlockHintLevel3={() =>
-                setProgress((prev) => ({
-                  ...prev,
-                  unlockedHintLevel: Math.max(prev.unlockedHintLevel, 3),
-                }))
-              }
-              onSaveErrorToNotes={handleSaveErrorToNotes}
-            />
+          {hasGuidedSteps && effectiveChallengeMode === 'guided' ? (
+            <>
+              <GuidedStepsPanel
+                lessonId={lesson.id}
+                steps={guidedSteps}
+                activeStepIndex={activeGuidedStepIndex}
+                completedStepIds={progress.completedGuidedSteps ?? []}
+                highlightLine={guidedHighlightLine}
+                canGrade={runner.status === 'ready' && !isBusy}
+                isGrading={runner.isGrading}
+                isLessonPassed={progress.codingPassed}
+                stepGradeResult={
+                  stepGradeOutcome &&
+                  activeGuidedStep &&
+                  stepGradeOutcome.stepId === activeGuidedStep.id
+                    ? stepGradeOutcome.grade
+                    : null
+                }
+                onSelectStep={(idx) => {
+                  setStepGradeOutcome(null);
+                  setActiveGuidedStepIndex(idx);
+                }}
+                onCheckStep={gradeCurrentGuidedStep}
+                onNextStep={handleAdvanceGuidedStep}
+                onResetStepScaffold={handleResetGuidedStepScaffold}
+                onSaveErrorToNotes={handleSaveErrorToNotes}
+                onSwitchToFullMode={() => handleSwitchChallengeMode('full')}
+              />
+
+              {passBannerVisible && progress.codingPassed && (
+                <div
+                  data-testid="lesson-pass-celebration"
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent-success)]/55 bg-[var(--accent-success-soft)] px-4 py-2.5 text-xs text-[var(--text-primary)]"
+                >
+                  <span>
+                    🎉 <strong className="text-[var(--accent-success)]">Chúc mừng bạn đã Pass 100%!</strong>{' '}
+                    Đã ghi nhận tiến độ hoàn thành và mở khóa chuyển sang bài tiếp theo.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleOpenCodeDiff}
+                    className="rounded-md bg-[var(--accent-colab-solid)] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:opacity-90"
+                  >
+                    So sánh lời giải
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <VisualChallengeCanvas
+                lesson={lesson}
+                gradeResult={runner.gradeResult}
+              />
+
+              {passBannerVisible && progress.codingPassed && (
+                <div
+                  data-testid="lesson-pass-celebration"
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent-success)]/55 bg-[var(--accent-success-soft)] px-4 py-2.5 text-xs text-[var(--text-primary)]"
+                >
+                  <span>
+                    🎉 <strong className="text-[var(--accent-success)]">Chúc mừng bạn đã Pass 100%!</strong>{' '}
+                    Đã ghi nhận tiến độ hoàn thành và mở khóa chuyển sang bài tiếp theo.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleOpenCodeDiff}
+                    className="rounded-md bg-[var(--accent-colab-solid)] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:opacity-90"
+                  >
+                    So sánh lời giải
+                  </button>
+                </div>
+              )}
+
+              {runner.gradeResult && !runner.gradeResult.passed && !runner.isGrading && (
+                <AutoHintFailCard
+                  gradeResult={runner.gradeResult}
+                  testCases={lesson.codingChallenge.testCases}
+                  hints={lesson.codingChallenge.progressiveHintsVi}
+                  failCount={failCount}
+                  unlockedHintLevel={progress.unlockedHintLevel}
+                  onUnlockHintLevel3={() =>
+                    setProgress((prev) => ({
+                      ...prev,
+                      unlockedHintLevel: Math.max(prev.unlockedHintLevel, 3),
+                    }))
+                  }
+                  onSaveErrorToNotes={handleSaveErrorToNotes}
+                />
+              )}
+
+              <TestResultsPanel
+                testCases={lesson.codingChallenge.testCases}
+                gradeResult={runner.gradeResult}
+                isGrading={runner.isGrading}
+                codingPassed={progress.codingPassed}
+                unlockedHintLevel={progress.unlockedHintLevel}
+                onOpenCodeDiff={handleOpenCodeDiff}
+                onRequestEarlyUnlockDiff={() => setEarlyUnlockConfirmOpen(true)}
+              />
+
+              <HintAccordion
+                hints={lesson.codingChallenge.progressiveHintsVi}
+                unlockedLevel={progress.unlockedHintLevel}
+                onUnlockNext={() =>
+                  setProgress((prev) => ({
+                    ...prev,
+                    unlockedHintLevel: Math.min(3, prev.unlockedHintLevel + 1),
+                  }))
+                }
+              />
+            </>
           )}
-
-          <TestResultsPanel
-            testCases={lesson.codingChallenge.testCases}
-            gradeResult={runner.gradeResult}
-            isGrading={runner.isGrading}
-            codingPassed={progress.codingPassed}
-            unlockedHintLevel={progress.unlockedHintLevel}
-            onOpenCodeDiff={handleOpenCodeDiff}
-            onRequestEarlyUnlockDiff={() => setEarlyUnlockConfirmOpen(true)}
-          />
-
-          <HintAccordion
-            hints={lesson.codingChallenge.progressiveHintsVi}
-            unlockedLevel={progress.unlockedHintLevel}
-            onUnlockNext={() =>
-              setProgress((prev) => ({
-                ...prev,
-                unlockedHintLevel: Math.min(3, prev.unlockedHintLevel + 1),
-              }))
-            }
-          />
         </div>
       )}
     </div>
@@ -871,6 +1227,7 @@ export function LessonWorkspace({
             onGradeShortcut={handleGrade}
             theme={theme}
             focusNonce={editorFocusNonce}
+            highlightLine={guidedHighlightLine}
           />
         </div>
 
@@ -1050,6 +1407,7 @@ export function LessonWorkspace({
               onPreloadedStdinChange={setPreloadedStdinText}
               onSubmitStdin={runner.submitStdin}
               onClear={runner.clearOutput}
+              onRestartWorker={runner.restartWorker}
             />
           ) : activeOutputTab === 'dom_sandbox' && supportsDomSandbox ? (
             <DomSandboxPanel outputs={runner.outputs} theme={theme} />
@@ -1253,12 +1611,24 @@ export function LessonWorkspace({
                 type="button"
                 data-testid="confirm-reset-progress-btn"
                 onClick={() => {
-                  setProgress(
-                    createDefaultProgress(
-                      lesson.id,
-                      lesson.codingChallenge.starterFiles,
-                    ),
+                  const resetDefault = createDefaultProgress(
+                    lesson.id,
+                    lesson.codingChallenge.starterFiles,
                   );
+                  if (
+                    effectiveChallengeMode === 'guided' &&
+                    guidedSteps[0]?.starterCode
+                  ) {
+                    resetDefault.savedFiles = {
+                      ...resetDefault.savedFiles,
+                      'main.py': guidedSteps[0].starterCode,
+                    };
+                    resetDefault.challengeMode = 'guided';
+                  }
+                  setProgress(resetDefault);
+                  setActiveGuidedStepIndex(0);
+                  setStepGradeOutcome(null);
+                  pendingGradeTargetRef.current = { kind: 'full' };
                   runner.clearOutput();
                   runner.clearResults();
                   setFailCount(0);

@@ -1,8 +1,8 @@
 /* PyVN Academy Service Worker — Offline PWA App Shell + Pyodide 314.0.7 Cache + COOP/COEP Safe */
 
 const PYODIDE_VERSION = '314.0.7';
-const CACHE_NAME = `pyvn-pyodide-v${PYODIDE_VERSION}-r11`;
-const APP_SHELL_CACHE = 'pyvn-app-shell-v8';
+const CACHE_NAME = `pyvn-pyodide-v${PYODIDE_VERSION}-r12`;
+const APP_SHELL_CACHE = 'pyvn-app-shell-v9';
 const PYODIDE_BASE_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
 
 const PYODIDE_CORE_FILES = [
@@ -41,7 +41,8 @@ function withCrossOriginIsolationHeaders(response) {
   }
   if (
     response.headers.get('Cross-Origin-Opener-Policy') === 'same-origin' &&
-    response.headers.get('Cross-Origin-Embedder-Policy') === 'credentialless'
+    response.headers.get('Cross-Origin-Embedder-Policy') === 'credentialless' &&
+    response.headers.get('Cross-Origin-Resource-Policy') === 'same-origin'
   ) {
     return response;
   }
@@ -52,10 +53,25 @@ function withCrossOriginIsolationHeaders(response) {
   const newHeaders = new Headers(response.headers);
   newHeaders.set('Cross-Origin-Opener-Policy', 'same-origin');
   newHeaders.set('Cross-Origin-Embedder-Policy', 'credentialless');
+  newHeaders.set('Cross-Origin-Resource-Policy', 'same-origin');
   return new Response(isNullBodyStatus ? null : response.body, {
     status: response.status,
     statusText: response.statusText,
     headers: newHeaders,
+  });
+}
+
+async function fetchFreshSameOrigin(url) {
+  const first = await fetch(url, {
+    credentials: 'same-origin',
+    cache: 'no-cache',
+  });
+  if (first.status !== 304) {
+    return first;
+  }
+  return fetch(url, {
+    credentials: 'same-origin',
+    cache: 'reload',
   });
 }
 
@@ -236,7 +252,7 @@ self.addEventListener('fetch', (event) => {
     requestUrl.origin === self.location.origin &&
     (request.cache !== 'only-if-cached' || request.mode === 'same-origin')
   ) {
-    // Skip APP_SHELL_CACHE for worker scripts to avoid cross-context worker stalls
+    // Worker scripts: bypass 304 traps, enforce JS + CORP/COOP/COEP headers, with cache fallback if offline
     if (
       request.destination === 'worker' ||
       request.destination === 'sharedworker' ||
@@ -244,8 +260,27 @@ self.addEventListener('fetch', (event) => {
     ) {
       event.respondWith(
         (async () => {
-          const response = await fetch(request);
-          return withCrossOriginIsolationHeaders(response);
+          const cache = await caches.open(APP_SHELL_CACHE);
+          try {
+            const response = await fetchFreshSameOrigin(request.url);
+            const contentType = response.headers.get('content-type') || '';
+            if (
+              response.ok &&
+              (contentType.includes('javascript') ||
+                contentType.includes('ecmascript'))
+            ) {
+              event.waitUntil(
+                cache.put(request.url, response.clone()).catch(() => {}),
+              );
+            }
+            return withCrossOriginIsolationHeaders(response);
+          } catch (err) {
+            const cached = await cache.match(request.url);
+            if (cached) {
+              return withCrossOriginIsolationHeaders(cached);
+            }
+            throw err;
+          }
         })(),
       );
       return;
@@ -295,7 +330,7 @@ self.addEventListener('fetch', (event) => {
           if (cached) {
             return withCrossOriginIsolationHeaders(cached);
           }
-          const netResp = await fetch(request);
+          const netResp = await fetchFreshSameOrigin(request.url);
           if (
             netResp.status === 200 &&
             (netResp.type === 'basic' || netResp.type === 'cors')

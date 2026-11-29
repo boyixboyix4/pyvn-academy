@@ -195,6 +195,110 @@ has_hardcoded_5027 = any(
 assert not has_hardcoded_5027, "Hãy tính diện tích bằng math.pi và round() thay vì gõ cứng 50.27."`,
       },
     ],
+    guidedSteps: [
+      {
+        id: 'm01-l05-step-1',
+        titleVi: 'Nhập thư viện math & chia nguyên (//) / chia dư (%)',
+        instructionVi:
+          'Thêm `import math` ở dòng đầu, rồi tính `so_hop_day = tong_so_banh // banh_moi_hop` và `so_banh_le = tong_so_banh % banh_moi_hop`.',
+        syntaxTipVi: 'Cú pháp: `import math`, `thuong = a // b`, `du = a % b`',
+        focusMarker: '# Bước 1: import math, tính so_hop_day (//) và so_banh_le (%)',
+        starterCode: `# Quy cách đóng gói Xưởng Bánh Pía Sóc Trăng\nimport math\n\ntong_so_banh = 50\nbanh_moi_hop = 6\nban_kinh_banh = 4\ncanh_a = 3\ncanh_b = 4\n\n# Bước 1: import math, tính so_hop_day (//) và so_banh_le (%)\n`,
+        hintVi: 'Viết:\n`so_hop_day = tong_so_banh // banh_moi_hop`\n`so_banh_le = tong_so_banh % banh_moi_hop`',
+        solutionSnippet: `import math\ntong_so_banh = 50\nbanh_moi_hop = 6\nban_kinh_banh = 4\ncanh_a = 3\ncanh_b = 4\nso_hop_day = tong_so_banh // banh_moi_hop\nso_banh_le = tong_so_banh % banh_moi_hop\n`,
+        astRules: { mustUseNodes: ['Import', 'Assign', 'BinOp'] },
+        testCases: [
+          {
+            id: 'gs-l05-1',
+            descriptionVi: 'Tính đúng so_hop_day (8) bằng // và so_banh_le (2) bằng %',
+            isHidden: false,
+            pythonAssertCode: `assert ns.get("so_hop_day") == 8 and ns.get("so_banh_le") == 2, "so_hop_day phải bằng 8 và so_banh_le bằng 2."`,
+          },
+        ],
+      },
+      {
+        id: 'm01-l05-step-2',
+        titleVi: 'Làm tròn lên số hộp với math.ceil()',
+        instructionVi:
+          'Dùng `math.ceil()` bọc lấy phép chia thực `tong_so_banh / banh_moi_hop` để tính tổng số hộp cần mua (`tong_hop_can_dung`).',
+        syntaxTipVi: 'Cú pháp: `math.ceil(so_thuc)`',
+        focusMarker: '# Bước 2: Tính tong_hop_can_dung = math.ceil(...)',
+        scaffoldAppendCode: `# Bước 2: Tính tong_hop_can_dung = math.ceil(...)\n`,
+        hintVi: 'Gõ: `tong_hop_can_dung = math.ceil(tong_so_banh / banh_moi_hop)`.',
+        solutionSnippet: `import math\ntong_so_banh = 50\nbanh_moi_hop = 6\nban_kinh_banh = 4\ncanh_a = 3\ncanh_b = 4\nso_hop_day = tong_so_banh // banh_moi_hop\nso_banh_le = tong_so_banh % banh_moi_hop\ntong_hop_can_dung = math.ceil(tong_so_banh / banh_moi_hop)\n`,
+        testCases: [
+          {
+            id: 'gs-l05-2',
+            descriptionVi: 'Biến tong_hop_can_dung bằng 9 qua math.ceil()',
+            isHidden: false,
+            pythonAssertCode: `assert ns.get("tong_hop_can_dung") == 9, "tong_hop_can_dung phải bằng 9."`,
+          },
+        ],
+      },
+      {
+        id: 'm01-l05-step-3',
+        titleVi: 'Diện tích mặt bánh bằng math.pi và round()',
+        instructionVi:
+          'Tính diện tích hình tròn làm tròn 2 chữ số thập phân: `dien_tich_banh = round(math.pi * (ban_kinh_banh ** 2), 2)`.',
+        syntaxTipVi: 'Toán tử `**` tính lũy thừa, `round(so, 2)` giữ 2 số lẻ.',
+        focusMarker: '# Bước 3: Tính dien_tich_banh với math.pi và **',
+        scaffoldAppendCode: `# Bước 3: Tính dien_tich_banh với math.pi và **\n`,
+        hintVi: 'Gõ: `dien_tich_banh = round(math.pi * (ban_kinh_banh ** 2), 2)`.',
+        solutionSnippet: `import math\ntong_so_banh = 50\nbanh_moi_hop = 6\nban_kinh_banh = 4\ncanh_a = 3\ncanh_b = 4\nso_hop_day = tong_so_banh // banh_moi_hop\nso_banh_le = tong_so_banh % banh_moi_hop\ntong_hop_can_dung = math.ceil(tong_so_banh / banh_moi_hop)\ndien_tich_banh = round(math.pi * (ban_kinh_banh ** 2), 2)\n`,
+        testCases: [
+          {
+            id: 'gs-l05-3',
+            descriptionVi: 'Biến dien_tich_banh bằng 50.27',
+            isHidden: false,
+            pythonAssertCode: `assert ns.get("dien_tich_banh") == 50.27, "dien_tich_banh phải bằng 50.27."`,
+          },
+        ],
+      },
+      {
+        id: 'm01-l05-step-4',
+        titleVi: 'Tính cạnh huyền bằng math.sqrt()',
+        instructionVi:
+          'Áp dụng định lý Pythagoras với `math.sqrt()` để tính `canh_huyen = math.sqrt(canh_a ** 2 + canh_b ** 2)`.',
+        syntaxTipVi: 'Cú pháp: `math.sqrt(a ** 2 + b ** 2)`',
+        focusMarker: '# Bước 4: Tính canh_huyen bằng math.sqrt()',
+        scaffoldAppendCode: `# Bước 4: Tính canh_huyen bằng math.sqrt()\n`,
+        hintVi: 'Gõ: `canh_huyen = math.sqrt(canh_a ** 2 + canh_b ** 2)`.',
+        solutionSnippet: `import math\ntong_so_banh = 50\nbanh_moi_hop = 6\nban_kinh_banh = 4\ncanh_a = 3\ncanh_b = 4\nso_hop_day = tong_so_banh // banh_moi_hop\nso_banh_le = tong_so_banh % banh_moi_hop\ntong_hop_can_dung = math.ceil(tong_so_banh / banh_moi_hop)\ndien_tich_banh = round(math.pi * (ban_kinh_banh ** 2), 2)\ncanh_huyen = math.sqrt(canh_a ** 2 + canh_b ** 2)\n`,
+        testCases: [
+          {
+            id: 'gs-l05-4',
+            descriptionVi: 'Biến canh_huyen bằng 5.0 (float)',
+            isHidden: false,
+            pythonAssertCode: `assert isinstance(ns.get("canh_huyen"), float) and ns.get("canh_huyen") == 5.0, "canh_huyen phải bằng 5.0."`,
+          },
+        ],
+      },
+      {
+        id: 'm01-l05-step-5',
+        titleVi: 'In 4 dòng báo cáo quy cách',
+        instructionVi:
+          'Dùng `f-string` in đủ 4 dòng: `Hộp đầy: 8 - Bánh lẻ: 2`, `Tổng số hộp cần dùng: 9`, `Diện tích mặt bánh: 50.27 cm2`, `Cạnh huyền khay: 5.0 cm`.',
+        syntaxTipVi: 'Nhúng `{ten_bien}` vào trong `print(f"...")`.',
+        focusMarker: '# Bước 5: In 4 dòng kết quả quy cách',
+        scaffoldAppendCode: `# Bước 5: In 4 dòng kết quả quy cách\n`,
+        hintVi: 'In 4 dòng với 4 biến `so_hop_day`, `so_banh_le`, `tong_hop_can_dung`, `dien_tich_banh`, `canh_huyen`.',
+        solutionSnippet: `import math\ntong_so_banh = 50\nbanh_moi_hop = 6\nban_kinh_banh = 4\ncanh_a = 3\ncanh_b = 4\nso_hop_day = tong_so_banh // banh_moi_hop\nso_banh_le = tong_so_banh % banh_moi_hop\ntong_hop_can_dung = math.ceil(tong_so_banh / banh_moi_hop)\ndien_tich_banh = round(math.pi * (ban_kinh_banh ** 2), 2)\ncanh_huyen = math.sqrt(canh_a ** 2 + canh_b ** 2)\nprint(f"Hộp đầy: {so_hop_day} - Bánh lẻ: {so_banh_le}")\nprint(f"Tổng số hộp cần dùng: {tong_hop_can_dung}")\nprint(f"Diện tích mặt bánh: {dien_tich_banh} cm2")\nprint(f"Cạnh huyền khay: {canh_huyen} cm")\n`,
+        astRules: { mustUseNodes: ['Import', 'Assign', 'Call', 'BinOp'] },
+        testCases: [
+          {
+            id: 'gs-l05-5',
+            descriptionVi: 'In chính xác cả 4 dòng báo cáo Xưởng Bánh Pía',
+            isHidden: false,
+            expectedStdoutContains: [
+              'Hộp đầy: 8 - Bánh lẻ: 2',
+              'Tổng số hộp cần dùng: 9',
+              'Diện tích mặt bánh: 50.27 cm2',
+              'Cạnh huyền khay: 5.0 cm',
+            ],
+          },
+        ],
+      },
+    ],
   },
 };
 

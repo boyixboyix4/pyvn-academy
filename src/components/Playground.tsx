@@ -181,6 +181,7 @@ export function Playground({ theme = 'dark' }: PlaygroundProps) {
           onPreloadedStdinChange={setPreloadedStdinText}
           onSubmitStdin={runner.submitStdin}
           onClear={runner.clearOutput}
+          onRestartWorker={runner.restartWorker}
         />
       </div>
     </section>

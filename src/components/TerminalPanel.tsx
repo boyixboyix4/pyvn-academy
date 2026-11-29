@@ -15,6 +15,7 @@ export interface TerminalPanelProps {
   onPreloadedStdinChange: (value: string) => void;
   onSubmitStdin: (line: string) => void;
   onClear: () => void;
+  onRestartWorker?: () => void;
 }
 
 export function TerminalPanel({
@@ -30,6 +31,7 @@ export function TerminalPanel({
   onPreloadedStdinChange,
   onSubmitStdin,
   onClear,
+  onRestartWorker,
 }: TerminalPanelProps) {
   const [stdinDraft, setStdinDraft] = useState('');
   const outputContainerRef = useRef<HTMLDivElement | null>(null);
@@ -119,6 +121,37 @@ export function TerminalPanel({
         </div>
       )}
 
+      {status === 'error' && (
+        <div
+          data-testid="worker-error-banner"
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--accent-danger)]/40 bg-[var(--accent-danger-soft)] px-3.5 py-2.5 text-xs text-[var(--text-primary)]"
+        >
+          <p className="min-w-0 flex-1 leading-relaxed text-[var(--accent-danger)]">
+            {statusMessageVi}
+          </p>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {onRestartWorker && (
+              <button
+                type="button"
+                data-testid="restart-python-btn"
+                onClick={onRestartWorker}
+                className="rounded-md bg-[var(--accent-danger-solid)] px-3 py-1 font-semibold text-white transition hover:opacity-90"
+              >
+                Thử khởi động lại Python
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="rounded-md border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-2.5 py-1 font-medium text-[var(--text-primary)] hover:border-[var(--accent-colab)]"
+            >
+              Tải lại trang
+            </button>
+          </div>
+        </div>
+      )}
+
       <div
         ref={outputContainerRef}
         data-testid="terminal-output"
@@ -128,7 +161,9 @@ export function TerminalPanel({
           <p className="text-[var(--text-muted)]">
             {status === 'loading'
               ? statusMessageVi
-              : `Nhấn nút ▶ Chạy thử (${runShortcut}) để thực thi chương trình Python của bạn.`}
+              : status === 'error'
+                ? 'Chưa thể khởi chạy Python 3.14. Hãy bấm "Thử khởi động lại Python" ở thanh thông báo phía trên.'
+                : `Nhấn nút ▶ Chạy thử (${runShortcut}) để thực thi chương trình Python của bạn.`}
           </p>
         ) : (
           outputs.map((entry, idx) => {

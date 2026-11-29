@@ -2,11 +2,11 @@ import { Fragment, useState, type ReactNode } from 'react';
 
 function normalizeMathLatex(raw: string): string {
   let out = raw.trim();
-  // Remove enclosing $$ ... $$ or $ ... $
-  if (out.startsWith('$$') && out.endsWith('$$')) {
+  if (out.startsWith('$$') && out.endsWith('$$') && out.length >= 4) {
     out = out.slice(2, -2).trim();
+  } else if (out.startsWith('$') && out.endsWith('$') && out.length >= 2) {
+    out = out.slice(1, -1).trim();
   }
-  // Repeatedly unwrap \frac{a}{b} -> (a) / (b) or a / b
   for (let i = 0; i < 4; i += 1) {
     const next = out.replace(
       /\\frac\{([^{}]+)\}\{([^{}]+)\}/g,
@@ -17,17 +17,24 @@ function normalizeMathLatex(raw: string): string {
   }
   out = out
     .replace(/\\text\{([^{}]*)\}/g, '$1')
+    .replace(/\\sqrt\{([a-zA-Z0-9])\}/g, '√$1')
+    .replace(/\\sqrt\{([^{}]+)\}/g, '√($1)')
     .replace(/\\left\(/g, '(')
     .replace(/\\right\)/g, ')')
     .replace(/\\left\[/g, '[')
     .replace(/\\right\]/g, ']')
+    .replace(/\\rightarrow|\\to\b/g, '→')
+    .replace(/\\leftarrow/g, '←')
+    .replace(/\\pi\b/g, 'π')
     .replace(/\\times/g, '×')
     .replace(/\\cdot/g, '·')
     .replace(/\\div/g, '÷')
-    .replace(/\\le/g, '≤')
-    .replace(/\\ge/g, '≥')
-    .replace(/\\neq/g, '≠')
-    .replace(/\\approx/g, '≈')
+    .replace(/\\le\b/g, '≤')
+    .replace(/\\ge\b/g, '≥')
+    .replace(/\\neq\b/g, '≠')
+    .replace(/\\approx\b/g, '≈')
+    .replace(/\^2\b/g, '²')
+    .replace(/\^3\b/g, '³')
     .replace(/\\_/g, '_')
     .replace(/\\\s+/g, ' ')
     .replace(/\s{2,}/g, ' ')
@@ -35,88 +42,179 @@ function normalizeMathLatex(raw: string): string {
   return out;
 }
 
-const INLINE_TOKEN_PATTERN =
-  '(`[^`\\n]+`|\\*\\*\\*[^\\n]+?\\*\\*\\*|\\*\\*[^\\n]+?\\*\\*|\\*[^\\s*](?:[^*\\n]*?[^\\s*])?\\*|\\[[^\\]\\n]+\\]\\(https?:\\/\\/[^)\\s]+\\)|\\$\\$[^$\\n]+\\$\\$)';
-
 export interface RichTextInlineProps {
   text: string;
   className?: string;
 }
 
+/**
+ * Find closing marker (`***`, `**`, `*`) while skipping inline backtick code spans
+ * so `*` / `**` inside `code` never splits surrounding bold/italic formatting.
+ */
+function findClosingRespectingCode(
+  text: string,
+  fromIndex: number,
+  marker: string,
+): number {
+  let i = fromIndex;
+  while (i < text.length) {
+    if (text[i] === '`') {
+      const endTick = text.indexOf('`', i + 1);
+      if (endTick !== -1) {
+        i = endTick + 1;
+        continue;
+      }
+    }
+    if (text.startsWith(marker, i)) {
+      // Single `*` cannot be preceded by whitespace when closing italic
+      if (marker === '*' && /\s/.test(text[i - 1] ?? '')) {
+        i += 1;
+        continue;
+      }
+      return i;
+    }
+    i += 1;
+  }
+  return -1;
+}
+
 export function renderInlineNodes(text: string): ReactNode[] {
   const nodes: ReactNode[] = [];
-  let lastIndex = 0;
-  const re = new RegExp(INLINE_TOKEN_PATTERN, 'g');
-
-  let match: RegExpExecArray | null;
+  let plainStart = 0;
+  let i = 0;
   let keyIdx = 0;
-  while ((match = re.exec(text)) !== null) {
-    if (match.index > lastIndex) {
+
+  const flushPlain = (end: number) => {
+    if (end > plainStart) {
       nodes.push(
-        <Fragment key={`t-${keyIdx++}`}>
-          {text.slice(lastIndex, match.index)}
-        </Fragment>,
+        <Fragment key={`t-${keyIdx++}`}>{text.slice(plainStart, end)}</Fragment>,
       );
     }
+  };
 
-    const token = match[0];
-    if (token.startsWith('`') && token.endsWith('`') && token.length >= 2) {
-      nodes.push(
-        <code
-          key={`c-${keyIdx++}`}
-          className="rounded border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-1.5 py-0.5 font-mono text-[0.9em] text-[var(--accent-colab)]"
-        >
-          {token.slice(1, -1)}
-        </code>,
+  while (i < text.length) {
+    const ch = text[i];
+
+    // 1. Inline code `...`
+    if (ch === '`') {
+      const endTick = text.indexOf('`', i + 1);
+      if (endTick !== -1 && !text.slice(i + 1, endTick).includes('\n')) {
+        flushPlain(i);
+        nodes.push(
+          <code
+            key={`c-${keyIdx++}`}
+            className="rounded border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-1.5 py-0.5 font-mono text-[0.9em] text-[var(--accent-colab)]"
+          >
+            {text.slice(i + 1, endTick)}
+          </code>,
+        );
+        i = endTick + 1;
+        plainStart = i;
+        continue;
+      }
+    }
+
+    // 2. Bold + Italic ***...***
+    if (text.startsWith('***', i)) {
+      const endIdx = findClosingRespectingCode(text, i + 3, '***');
+      if (endIdx > i + 3) {
+        flushPlain(i);
+        nodes.push(
+          <strong
+            key={`bi-${keyIdx++}`}
+            className="font-semibold italic text-[var(--text-primary)]"
+          >
+            {renderInlineNodes(text.slice(i + 3, endIdx))}
+          </strong>,
+        );
+        i = endIdx + 3;
+        plainStart = i;
+        continue;
+      }
+    }
+
+    // 3. Bold **...**
+    if (text.startsWith('**', i)) {
+      const endIdx = findClosingRespectingCode(text, i + 2, '**');
+      if (endIdx > i + 2) {
+        flushPlain(i);
+        nodes.push(
+          <strong
+            key={`b-${keyIdx++}`}
+            className="font-semibold text-[var(--text-primary)]"
+          >
+            {renderInlineNodes(text.slice(i + 2, endIdx))}
+          </strong>,
+        );
+        i = endIdx + 2;
+        plainStart = i;
+        continue;
+      }
+    }
+
+    // 4. Italic *...* (must not start with space, preventing `a * b * c` false matches)
+    if (ch === '*' && !/\s/.test(text[i + 1] ?? ' ')) {
+      const endIdx = findClosingRespectingCode(text, i + 1, '*');
+      if (endIdx > i + 1) {
+        flushPlain(i);
+        nodes.push(
+          <em
+            key={`i-${keyIdx++}`}
+            className="italic text-[var(--text-primary)]"
+          >
+            {renderInlineNodes(text.slice(i + 1, endIdx))}
+          </em>,
+        );
+        i = endIdx + 1;
+        plainStart = i;
+        continue;
+      }
+    }
+
+    // 5. Display or inline math $$...$$ or $...$
+    if (ch === '$') {
+      if (text.startsWith('$$', i)) {
+        const endMath = text.indexOf('$$', i + 2);
+        if (endMath > i + 2 && !text.slice(i + 2, endMath).includes('\n')) {
+          flushPlain(i);
+          nodes.push(
+            <code
+              key={`md-${keyIdx++}`}
+              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[0.9em] text-[var(--accent-primary)]"
+            >
+              {normalizeMathLatex(text.slice(i + 2, endMath))}
+            </code>,
+          );
+          i = endMath + 2;
+          plainStart = i;
+          continue;
+        }
+      } else if (!/\s/.test(text[i + 1] ?? ' ')) {
+        const endMath = text.indexOf('$', i + 1);
+        if (endMath > i + 1 && !text.slice(i + 1, endMath).includes('\n')) {
+          flushPlain(i);
+          nodes.push(
+            <code
+              key={`m-${keyIdx++}`}
+              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[0.9em] text-[var(--accent-primary)]"
+            >
+              {normalizeMathLatex(text.slice(i + 1, endMath))}
+            </code>,
+          );
+          i = endMath + 1;
+          plainStart = i;
+          continue;
+        }
+      }
+    }
+
+    // 6. External link [label](https://...)
+    if (ch === '[') {
+      const linkMatch = /^\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/.exec(
+        text.slice(i),
       );
-    } else if (
-      token.startsWith('***') &&
-      token.endsWith('***') &&
-      token.length >= 6
-    ) {
-      nodes.push(
-        <strong
-          key={`bi-${keyIdx++}`}
-          className="font-semibold italic text-[var(--text-primary)]"
-        >
-          {renderInlineNodes(token.slice(3, -3))}
-        </strong>,
-      );
-    } else if (
-      token.startsWith('**') &&
-      token.endsWith('**') &&
-      token.length >= 4
-    ) {
-      nodes.push(
-        <strong
-          key={`b-${keyIdx++}`}
-          className="font-semibold text-[var(--text-primary)]"
-        >
-          {renderInlineNodes(token.slice(2, -2))}
-        </strong>,
-      );
-    } else if (
-      token.startsWith('*') &&
-      token.endsWith('*') &&
-      token.length >= 2
-    ) {
-      nodes.push(
-        <em key={`i-${keyIdx++}`} className="italic text-[var(--text-primary)]">
-          {renderInlineNodes(token.slice(1, -1))}
-        </em>,
-      );
-    } else if (token.startsWith('$$') && token.endsWith('$$')) {
-      nodes.push(
-        <code
-          key={`m-${keyIdx++}`}
-          className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[0.9em] text-[var(--accent-primary)]"
-        >
-          {normalizeMathLatex(token)}
-        </code>,
-      );
-    } else if (token.startsWith('[')) {
-      const linkMatch = /^\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(token);
-      if (linkMatch) {
+      if (linkMatch && linkMatch[1] && linkMatch[2]) {
+        flushPlain(i);
         nodes.push(
           <a
             key={`a-${keyIdx++}`}
@@ -128,22 +226,16 @@ export function renderInlineNodes(text: string): ReactNode[] {
             {linkMatch[1]}
           </a>,
         );
-      } else {
-        nodes.push(<Fragment key={`t-${keyIdx++}`}>{token}</Fragment>);
+        i += linkMatch[0].length;
+        plainStart = i;
+        continue;
       }
-    } else {
-      nodes.push(<Fragment key={`t-${keyIdx++}`}>{token}</Fragment>);
     }
 
-    lastIndex = match.index + token.length;
+    i += 1;
   }
 
-  if (lastIndex < text.length) {
-    nodes.push(
-      <Fragment key={`t-${keyIdx++}`}>{text.slice(lastIndex)}</Fragment>,
-    );
-  }
-
+  flushPlain(text.length);
   return nodes;
 }
 
@@ -366,7 +458,7 @@ function parseMarkdownBlocks(markdown: string): MdBlock[] {
       continue;
     }
 
-    // Ordered list (supporting indented formula/sub-lines under item)
+    // Ordered list (supporting indented sub-bullets and formulas under item)
     if (/^\d+\.\s+/.test(trimmed)) {
       const items: Array<{ num?: string; text: string; subLines: string[] }> =
         [];
@@ -377,7 +469,6 @@ function parseMarkdownBlocks(markdown: string): MdBlock[] {
         if (olMatch && olMatch[2]) {
           items.push({ num: olMatch[1], text: olMatch[2], subLines: [] });
           i += 1;
-          // Consume indented continuation lines (e.g. math formulas)
           while (i < lines.length) {
             const subRaw = lines[i] ?? '';
             const subTrim = subRaw.trim();
@@ -385,7 +476,6 @@ function parseMarkdownBlocks(markdown: string): MdBlock[] {
             if (
               /^\d+\.\s+/.test(subTrim) ||
               /^#{1,4}\s+/.test(subTrim) ||
-              /^[-*]\s+/.test(subTrim) ||
               subTrim.startsWith('```')
             ) {
               break;
@@ -571,28 +661,46 @@ export function RichMarkdown({
         }
 
         if (block.type === 'ol') {
+          const startNum = Number(block.items[0]?.num) || 1;
           return (
             <ol
               key={idx}
+              start={startNum}
               className={`list-decimal space-y-1.5 pl-5 text-[var(--text-secondary)] ${bodySize}`}
             >
               {block.items.map((item, liIdx) => (
                 <li key={liIdx} className="space-y-1">
                   <div>{renderInlineNodes(item.text)}</div>
-                  {item.subLines.map((sub, sIdx) =>
-                    sub.startsWith('$$') && sub.endsWith('$$') ? (
-                      <div
-                        key={sIdx}
-                        className="overflow-x-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 font-mono text-xs text-[var(--accent-primary)]"
-                      >
-                        {normalizeMathLatex(sub)}
-                      </div>
-                    ) : (
+                  {item.subLines.map((sub, sIdx) => {
+                    if (sub.startsWith('$$') && sub.endsWith('$$')) {
+                      return (
+                        <div
+                          key={sIdx}
+                          className="overflow-x-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 font-mono text-xs text-[var(--accent-primary)]"
+                        >
+                          {normalizeMathLatex(sub)}
+                        </div>
+                      );
+                    }
+                    if (/^[-*]\s+/.test(sub)) {
+                      return (
+                        <div
+                          key={sIdx}
+                          className="flex items-start gap-1.5 pl-2 text-xs text-[var(--text-secondary)]"
+                        >
+                          <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[var(--text-muted)]" />
+                          <span>
+                            {renderInlineNodes(sub.replace(/^[-*]\s+/, ''))}
+                          </span>
+                        </div>
+                      );
+                    }
+                    return (
                       <div key={sIdx} className="text-xs text-[var(--text-secondary)]">
                         {renderInlineNodes(sub)}
                       </div>
-                    ),
-                  )}
+                    );
+                  })}
                 </li>
               ))}
             </ol>

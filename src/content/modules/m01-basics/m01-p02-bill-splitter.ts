@@ -202,6 +202,95 @@ has_ceil = any(
 assert has_ceil, "Cần sử dụng hàm math.ceil() để làm tròn lên số tiền mỗi người cần góp."`,
       },
     ],
+    guidedSteps: [
+      {
+        id: 'm01-p02-step-1',
+        titleVi: 'Milestone 1: Nhập math & đọc 4 thông số bàn ăn',
+        instructionVi:
+          'Dùng `input()` đọc `ten_nhom` (kiểu `str`), rồi dùng `int(input())` đọc 3 số nguyên `tien_mon`, `phan_tram_tip`, `so_nguoi`.',
+        syntaxTipVi: 'Giữ `ten_nhom = input()`, 3 biến số bọc `int(input())`.',
+        focusMarker: '# Milestone 1: Đọc ten_nhom, tien_mon, phan_tram_tip, so_nguoi',
+        starterCode: `# Dự án P2: Ứng dụng Chia hóa đơn quán ăn (Bill Splitter)\nimport math\n\n# Milestone 1: Đọc ten_nhom, tien_mon, phan_tram_tip, so_nguoi\n`,
+        hintVi: 'Viết:\n`ten_nhom = input()`\n`tien_mon = int(input())`\n`phan_tram_tip = int(input())`\n`so_nguoi = int(input())`',
+        solutionSnippet: `import math\nten_nhom = input()\ntien_mon = int(input())\nphan_tram_tip = int(input())\nso_nguoi = int(input())\n`,
+        astRules: { mustUseNodes: ['Import', 'Assign', 'Call'] },
+        testCases: [
+          {
+            id: 'gs-p02-1',
+            descriptionVi: 'Đọc đúng 4 thông số Bàn Lẩu Thái 05',
+            isHidden: false,
+            stdinLines: ['Bàn Lẩu Thái 05', '400000', '10', '4'],
+            pythonAssertCode: `assert ns.get("ten_nhom") == "Bàn Lẩu Thái 05" and ns.get("tien_mon") == 400000 and ns.get("phan_tram_tip") == 10 and ns.get("so_nguoi") == 4, "Kiểm tra tên và kiểu dữ liệu của 4 biến đầu vào."`,
+          },
+        ],
+      },
+      {
+        id: 'm01-p02-step-2',
+        titleVi: 'Milestone 2: Tính tien_tip và tong_hoa_don',
+        instructionVi:
+          'Tính `tien_tip = round(tien_mon * phan_tram_tip / 100)` và `tong_hoa_don = tien_mon + tien_tip`.',
+        syntaxTipVi: 'Cú pháp: `tien_tip = round(tien_mon * phan_tram_tip / 100)`',
+        focusMarker: '# Milestone 2: Tính tien_tip và tong_hoa_don',
+        scaffoldAppendCode: `# Milestone 2: Tính tien_tip và tong_hoa_don\n`,
+        hintVi: 'Viết 2 dòng tính `tien_tip` và `tong_hoa_don`.',
+        solutionSnippet: `import math\nten_nhom = input()\ntien_mon = int(input())\nphan_tram_tip = int(input())\nso_nguoi = int(input())\ntien_tip = round(tien_mon * phan_tram_tip / 100)\ntong_hoa_don = tien_mon + tien_tip\n`,
+        testCases: [
+          {
+            id: 'gs-p02-2',
+            descriptionVi: 'Tính đúng tien_tip = 40000 và tong_hoa_don = 440000',
+            isHidden: false,
+            stdinLines: ['Bàn Lẩu Thái 05', '400000', '10', '4'],
+            pythonAssertCode: `assert ns.get("tien_tip") == 40000 and ns.get("tong_hoa_don") == 440000, "tien_tip phải bằng 40000 và tong_hoa_don bằng 440000."`,
+          },
+        ],
+      },
+      {
+        id: 'm01-p02-step-3',
+        titleVi: 'Milestone 3: Chia đều làm tròn lên bằng math.ceil()',
+        instructionVi:
+          'Dùng `math.ceil()` chia `tong_hoa_don / so_nguoi` để không bị thiếu tiền quỹ và lưu vào biến `moi_nguoi_gop`.',
+        syntaxTipVi: 'Cú pháp: `moi_nguoi_gop = math.ceil(tong_hoa_don / so_nguoi)`',
+        focusMarker: '# Milestone 3: Tính moi_nguoi_gop = math.ceil(...)',
+        scaffoldAppendCode: `# Milestone 3: Tính moi_nguoi_gop = math.ceil(...)\n`,
+        hintVi: 'Gõ: `moi_nguoi_gop = math.ceil(tong_hoa_don / so_nguoi)`.',
+        solutionSnippet: `import math\nten_nhom = input()\ntien_mon = int(input())\nphan_tram_tip = int(input())\nso_nguoi = int(input())\ntien_tip = round(tien_mon * phan_tram_tip / 100)\ntong_hoa_don = tien_mon + tien_tip\nmoi_nguoi_gop = math.ceil(tong_hoa_don / so_nguoi)\n`,
+        testCases: [
+          {
+            id: 'gs-p02-3',
+            descriptionVi: 'Tính moi_nguoi_gop bằng math.ceil() (110000 VNĐ và chia lẻ 66667 VNĐ)',
+            isHidden: false,
+            stdinLines: ['Nhóm Bạn Cấp 3', '200000', '0', '3'],
+            pythonAssertCode: `assert ns.get("moi_nguoi_gop") == 66667, "Với 200000 chia 3 người, math.ceil() phải ra 66667."`,
+          },
+        ],
+      },
+      {
+        id: 'm01-p02-step-4',
+        titleVi: 'Milestone 4: In phiếu chia hóa đơn 4 dòng',
+        instructionVi:
+          'Dùng 4 lệnh `print(f"...")` xuất ra đúng mẫu phiếu chia hóa đơn 4 dòng (`=== PHIẾU CHIA HÓA ĐƠN: ...`, `Tiền món: ...`, `Tổng hóa đơn: ...`, `Mỗi người cần góp ...`).',
+        syntaxTipVi: 'Kiểm tra kỹ dấu `:`, `|`, ngoặc `(...)` và đơn vị `VNĐ`.',
+        focusMarker: '# Milestone 4: In 4 dòng phiếu chia hóa đơn',
+        scaffoldAppendCode: `# Milestone 4: In 4 dòng phiếu chia hóa đơn\n`,
+        hintVi: 'In lần lượt 4 dòng f-string với các biến `ten_nhom`, `tien_mon`, `phan_tram_tip`, `tien_tip`, `tong_hoa_don`, `so_nguoi`, `moi_nguoi_gop`.',
+        solutionSnippet: `import math\nten_nhom = input()\ntien_mon = int(input())\nphan_tram_tip = int(input())\nso_nguoi = int(input())\ntien_tip = round(tien_mon * phan_tram_tip / 100)\ntong_hoa_don = tien_mon + tien_tip\nmoi_nguoi_gop = math.ceil(tong_hoa_don / so_nguoi)\nprint(f"=== PHIẾU CHIA HÓA ĐƠN: {ten_nhom} ===")\nprint(f"Tiền món: {tien_mon} VNĐ | Tiền tip ({phan_tram_tip}%): {tien_tip} VNĐ")\nprint(f"Tổng hóa đơn: {tong_hoa_don} VNĐ")\nprint(f"Mỗi người cần góp ({so_nguoi} người): {moi_nguoi_gop} VNĐ")\n`,
+        astRules: { mustUseNodes: ['Import', 'Assign', 'Call', 'JoinedStr', 'BinOp'] },
+        testCases: [
+          {
+            id: 'gs-p02-4',
+            descriptionVi: 'In chuẩn 4 dòng phiếu chia hóa đơn hoàn chỉnh',
+            isHidden: false,
+            stdinLines: ['Bàn Lẩu Thái 05', '400000', '10', '4'],
+            expectedStdoutContains: [
+              '=== PHIẾU CHIA HÓA ĐƠN: Bàn Lẩu Thái 05 ===',
+              'Tiền món: 400000 VNĐ | Tiền tip (10%): 40000 VNĐ',
+              'Tổng hóa đơn: 440000 VNĐ',
+              'Mỗi người cần góp (4 người): 110000 VNĐ',
+            ],
+          },
+        ],
+      },
+    ],
   },
 };
 

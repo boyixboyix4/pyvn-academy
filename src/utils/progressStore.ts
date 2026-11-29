@@ -5,6 +5,8 @@ export interface LessonProgress {
   codingPassed: boolean;
   unlockedHintLevel: number;
   savedFiles: Record<string, string>;
+  completedGuidedSteps?: string[];
+  challengeMode?: 'guided' | 'full';
   updatedAt: string;
 }
 

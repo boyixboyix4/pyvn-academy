@@ -252,6 +252,34 @@ function validateCurriculum(): void {
           'starterFiles["main.py"] lại vượt qua 100% test case (phải thất bại trước khi học viên làm bài).',
         );
       }
+
+      // 9. Optional Guided Steps validation (freeCodeCamp-style M1 pilot)
+      if (lesson.codingChallenge.guidedSteps) {
+        for (const step of lesson.codingChallenge.guidedSteps) {
+          const stepChallenge: LessonSpec['codingChallenge'] = {
+            promptVi: step.instructionVi,
+            starterFiles: lesson.codingChallenge.starterFiles,
+            solutionCode: step.solutionSnippet,
+            progressiveHintsVi: [step.hintVi, step.hintVi, step.hintVi],
+            astRules: step.astRules,
+            testCases: step.testCases,
+          };
+          const stepOutcome = runPythonGrader(
+            pythonCmd,
+            step.solutionSnippet,
+            stepChallenge,
+            lesson.codingChallenge.starterFiles,
+          );
+          if (!stepOutcome.passed) {
+            const failedStepTests = stepOutcome.results
+              .filter((r) => !r.passed)
+              .map((r) => `${r.id}: ${r.messageVi}`);
+            reasons.push(
+              `guidedStep "${step.id}" solutionSnippet KHÔNG đạt (${stepOutcome.passedCount}/${stepOutcome.totalCount}). AST: [${stepOutcome.astErrors.join('; ')}]. Failed: [${failedStepTests.join(' | ')}]`,
+            );
+          }
+        }
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       reasons.push(`Lỗi khi chạy grader.py: ${msg}`);

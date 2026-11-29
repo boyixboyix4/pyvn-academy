@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 
@@ -48,7 +48,12 @@ describe('App, Giao diện Google Colab, Code-Splitting, Sao lưu Đa lớp & Ph
     expect(screen.getByTestId('parsons-panel')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('switch-to-free-code-btn'));
 
-    // Tier 3: Đề bài, 3 nấc gợi ý mở dần và bảng test case công khai
+    // Tier 3: Mặc định chế độ Từng bước (freeCodeCamp) cho M1, sau đó chuyển sang Làm trọn bài để kiểm tra gợi ý & test case
+    expect(screen.getByTestId('guided-steps-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('guided-check-step-btn')).toBeInTheDocument();
+    expect(screen.getByTestId('guided-hint-btn')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('challenge-mode-full-btn'));
+
     expect(screen.getByTestId('hint-accordion')).toBeInTheDocument();
     expect(screen.getByTestId('test-results-panel')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('unlock-hint-btn'));
@@ -274,12 +279,61 @@ describe('App, Giao diện Google Colab, Code-Splitting, Sao lưu Đa lớp & Ph
     expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
+  it('hiển thị banner lỗi Web Worker chi tiết kèm nút Thử khởi động lại Python khi worker lỗi', async () => {
+    const createdWorkers: Array<{ onerror: ((event: ErrorEvent) => void) | null }> = [];
+    const OriginalWorker = window.Worker;
+    window.Worker = class SpyWorker extends (OriginalWorker as unknown as {
+      new (url: string | URL, opts?: WorkerOptions): Worker;
+    }) {
+      constructor(url: string | URL, opts?: WorkerOptions) {
+        super(url, opts);
+        createdWorkers.push(this as unknown as { onerror: ((event: ErrorEvent) => void) | null });
+      }
+    } as unknown as typeof Worker;
+
+    try {
+      render(<App />);
+      await screen.findByTestId('lesson-workspace');
+
+      expect(createdWorkers.length).toBeGreaterThanOrEqual(1);
+      act(() => {
+        createdWorkers[0]?.onerror?.({ message: 'Failed to load ES module worker' } as ErrorEvent);
+      });
+
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 900));
+      });
+
+      expect(createdWorkers.length).toBeGreaterThanOrEqual(2);
+      act(() => {
+        createdWorkers[createdWorkers.length - 1]?.onerror?.({
+          message: 'Failed to load ES module worker',
+        } as ErrorEvent);
+      });
+
+      const banner = await screen.findByTestId('worker-error-banner');
+      expect(banner).toBeInTheDocument();
+      expect(banner.textContent).toContain('Failed to load ES module worker');
+
+      const restartBtn = screen.getByTestId('restart-python-btn');
+      expect(restartBtn).toBeInTheDocument();
+
+      const countBeforeRestart = createdWorkers.length;
+      fireEvent.click(restartBtn);
+      expect(createdWorkers.length).toBeGreaterThan(countBeforeRestart);
+      expect(screen.queryByTestId('worker-error-banner')).not.toBeInTheDocument();
+    } finally {
+      window.Worker = OriginalWorker;
+    }
+  });
+
   it('hiển thị VisualChallengeCanvas không rò rỉ Markdown thô và khóa chuyển bài Kỷ luật khi bật hẹn giờ', async () => {
     render(<App />);
     await screen.findByTestId('lesson-workspace');
 
-    // Chuyển sang Tầng 3
+    // Chuyển sang Tầng 3 và chuyển sang chế độ Làm trọn bài để kiểm tra VisualChallengeCanvas
     fireEvent.click(screen.getByTestId('tab-challenge'));
+    fireEvent.click(screen.getByTestId('challenge-mode-full-btn'));
     const canvas = screen.getByTestId('visual-challenge-canvas');
     expect(canvas).toBeInTheDocument();
     expect(screen.getByTestId('challenge-checklist')).toBeInTheDocument();

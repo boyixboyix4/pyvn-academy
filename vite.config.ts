@@ -16,6 +16,9 @@ export default defineConfig({
   preview: {
     headers: COOP_COEP_HEADERS,
   },
+  worker: {
+    format: 'es',
+  },
   build: {
     rollupOptions: {
       output: {

@@ -173,6 +173,110 @@ type_calls = [
 assert len(type_calls) >= 4, "Cần gọi hàm type() cho cả 4 biến ở dòng print() cuối cùng."`,
       },
     ],
+    guidedSteps: [
+      {
+        id: 'm01-l02-step-1',
+        titleVi: 'Khai báo biến chuỗi ten_khach (str)',
+        instructionVi:
+          'Tạo biến `ten_khach` mang giá trị chuỗi `"Nguyễn Minh Anh"`. Chuỗi văn bản luôn đặt trong dấu ngoặc kép.',
+        syntaxTipVi: 'Cú pháp gán biến: `ten_bien = "Giá trị chuỗi"`',
+        focusMarker: '# Bước 1: Tạo biến ten_khach',
+        starterCode: `# Thẻ thành viên Tiệm Trà Chanh Phố Cổ\n# Bước 1: Tạo biến ten_khach\n`,
+        hintVi: 'Gõ: `ten_khach = "Nguyễn Minh Anh"`.',
+        solutionSnippet: `ten_khach = "Nguyễn Minh Anh"\n`,
+        testCases: [
+          {
+            id: 'gs-l02-1',
+            descriptionVi: 'Biến ten_khach mang kiểu str "Nguyễn Minh Anh"',
+            isHidden: false,
+            pythonAssertCode: `assert "ten_khach" in ns and isinstance(ns["ten_khach"], str) and ns["ten_khach"] == "Nguyễn Minh Anh", 'Cần gán ten_khach = "Nguyễn Minh Anh".'`,
+          },
+        ],
+      },
+      {
+        id: 'm01-l02-step-2',
+        titleVi: 'Khởi tạo và gán lại biến int (so_ly_tich_luy)',
+        instructionVi:
+          'Khai báo `so_ly_tich_luy = 4`, sau đó ở dòng tiếp theo gán lại nhãn sang giá trị mới `so_ly_tich_luy = 5`.',
+        syntaxTipVi: 'Gán lại nhãn: viết tên biến cũ kèm `=` và giá trị mới ở dòng sau.',
+        focusMarker: '# Bước 2: Gán so_ly_tich_luy = 4 rồi gán lại = 5',
+        scaffoldAppendCode: `# Bước 2: Gán so_ly_tich_luy = 4 rồi gán lại = 5\n`,
+        hintVi: 'Viết 2 dòng liên tiếp:\n`so_ly_tich_luy = 4`\n`so_ly_tich_luy = 5`',
+        solutionSnippet: `ten_khach = "Nguyễn Minh Anh"\nso_ly_tich_luy = 4\nso_ly_tich_luy = 5\n`,
+        testCases: [
+          {
+            id: 'gs-l02-2',
+            descriptionVi: 'Gán 2 lần để so_ly_tich_luy kết thúc bằng int 5',
+            isHidden: false,
+            pythonAssertCode: `import ast\ntree = ast.parse(user_source)\nassigns = [n for n in ast.walk(tree) if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "so_ly_tich_luy" for t in n.targets)]\nassert type(ns.get("so_ly_tich_luy")) is int and ns.get("so_ly_tich_luy") == 5 and len(assigns) >= 2, "Hãy gán so_ly_tich_luy = 4 rồi gán lại thành 5."`,
+          },
+        ],
+      },
+      {
+        id: 'm01-l02-step-3',
+        titleVi: 'Khai báo biến số thực diem_thuong (float)',
+        instructionVi:
+          'Tạo biến `diem_thuong` có giá trị số thực `12.5` (dùng dấu chấm thập phân `.`, không có dấu ngoặc kép).',
+        syntaxTipVi: 'Cú pháp số thực: `diem = 12.5`',
+        focusMarker: '# Bước 3: Tạo biến diem_thuong = 12.5',
+        scaffoldAppendCode: `# Bước 3: Tạo biến diem_thuong = 12.5\n`,
+        hintVi: 'Gõ: `diem_thuong = 12.5`.',
+        solutionSnippet: `ten_khach = "Nguyễn Minh Anh"\nso_ly_tich_luy = 4\nso_ly_tich_luy = 5\ndiem_thuong = 12.5\n`,
+        testCases: [
+          {
+            id: 'gs-l02-3',
+            descriptionVi: 'Biến diem_thuong mang kiểu float 12.5',
+            isHidden: false,
+            pythonAssertCode: `assert isinstance(ns.get("diem_thuong"), float) and ns.get("diem_thuong") == 12.5, "Cần gán diem_thuong = 12.5 (kiểu float)."`,
+          },
+        ],
+      },
+      {
+        id: 'm01-l02-step-4',
+        titleVi: 'Khai báo biến logic la_thanh_vien_vip (bool)',
+        instructionVi:
+          'Tạo biến `la_thanh_vien_vip` mang giá trị `True` (viết hoa chữ `T`, không đặt trong dấu ngoặc kép).',
+        syntaxTipVi: 'Cú pháp bool: `la_vip = True` hoặc `False`',
+        focusMarker: '# Bước 4: Tạo biến la_thanh_vien_vip = True',
+        scaffoldAppendCode: `# Bước 4: Tạo biến la_thanh_vien_vip = True\n`,
+        hintVi: 'Gõ: `la_thanh_vien_vip = True`.',
+        solutionSnippet: `ten_khach = "Nguyễn Minh Anh"\nso_ly_tich_luy = 4\nso_ly_tich_luy = 5\ndiem_thuong = 12.5\nla_thanh_vien_vip = True\n`,
+        testCases: [
+          {
+            id: 'gs-l02-4',
+            descriptionVi: 'Biến la_thanh_vien_vip mang kiểu bool True',
+            isHidden: false,
+            pythonAssertCode: `assert type(ns.get("la_thanh_vien_vip")) is bool and ns.get("la_thanh_vien_vip") is True, "Biến la_thanh_vien_vip phải là True (kiểu bool)."`,
+          },
+        ],
+      },
+      {
+        id: 'm01-l02-step-5',
+        titleVi: 'In thông tin thẻ & kiểm tra type()',
+        instructionVi:
+          'In lần lượt 4 dòng thông tin (`Khách hàng:`, `Số ly tích lũy:`, `Điểm thưởng:`, `Thành viên VIP:`) rồi thêm dòng cuối `print(type(ten_khach), type(so_ly_tich_luy), type(diem_thuong), type(la_thanh_vien_vip))`.',
+        syntaxTipVi: 'Cú pháp: `print("Nhãn:", bien)` và `print(type(a), type(b), ...)`',
+        focusMarker: '# Bước 5: In 4 dòng thông tin và dòng type()',
+        scaffoldAppendCode: `# Bước 5: In 4 dòng thông tin và dòng type()\n`,
+        hintVi: 'Viết 5 lệnh `print()` in từng biến rồi gọi `type()` cho cả 4 biến trên cùng một dòng.',
+        solutionSnippet: `ten_khach = "Nguyễn Minh Anh"\nso_ly_tich_luy = 4\nso_ly_tich_luy = 5\ndiem_thuong = 12.5\nla_thanh_vien_vip = True\nprint("Khách hàng:", ten_khach)\nprint("Số ly tích lũy:", so_ly_tich_luy)\nprint("Điểm thưởng:", diem_thuong)\nprint("Thành viên VIP:", la_thanh_vien_vip)\nprint(type(ten_khach), type(so_ly_tich_luy), type(diem_thuong), type(la_thanh_vien_vip))\n`,
+        astRules: { mustUseNodes: ['Assign', 'Call'] },
+        testCases: [
+          {
+            id: 'gs-l02-5',
+            descriptionVi: 'In đủ 5 dòng thông tin & kiểu dữ liệu lõi',
+            isHidden: false,
+            expectedStdoutContains: [
+              'Khách hàng: Nguyễn Minh Anh',
+              'Số ly tích lũy: 5',
+              'Điểm thưởng: 12.5',
+              'Thành viên VIP: True',
+              "<class 'str'> <class 'int'> <class 'float'> <class 'bool'>",
+            ],
+          },
+        ],
+      },
+    ],
   },
 };
 
