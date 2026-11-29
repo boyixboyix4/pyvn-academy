@@ -16,6 +16,11 @@ const LazyEvolutionWorkspace = lazy(() =>
     default: mod.EvolutionWorkspace,
   })),
 );
+const LazyPracticeView = lazy(() =>
+  import('./components/practice/PracticeView').then((mod) => ({
+    default: mod.PracticeView,
+  })),
+);
 import type { NavigationLockState } from './components/timers/ExerciseTimebox';
 import { FocusSessionTimer } from './components/timers/FocusSessionTimer';
 import {
@@ -34,6 +39,7 @@ import {
 } from './content/loader';
 import { useBackupSync } from './hooks/useBackupSync';
 import { useFocusTimer } from './hooks/useFocusTimer';
+import { usePracticeState } from './hooks/usePracticeState';
 import { usePwaInstall } from './hooks/usePwaInstall';
 import { useTheme } from './hooks/useTheme';
 import { useWorkspacePrefs } from './hooks/useWorkspacePrefs';
@@ -78,6 +84,7 @@ export function App() {
   const { theme, toggleTheme } = useTheme();
   const backup = useBackupSync();
   const focusTimer = useFocusTimer();
+  const practice = usePracticeState();
   const pwa = usePwaInstall();
   const {
     layoutMode,
@@ -369,6 +376,7 @@ export function App() {
           isCrossOriginIsolated={isCrossOriginIsolated}
           navigationLocked={navigationLock.locked}
           navigationLockLabel={navigationLock.remainingLabel}
+          practiceDueCount={practice.dueCount}
         />
       )}
 
@@ -486,6 +494,20 @@ export function App() {
                 onTabChange={setDashboardTab}
               />
             </div>
+          ) : view === 'practice' ? (
+            <Suspense
+              fallback={
+                <div className="p-6 text-xs text-[var(--text-secondary)]">
+                  Đang tải Kho Luyện Đề &amp; Active Recall...
+                </div>
+              }
+            >
+              <LazyPracticeView
+                theme={theme}
+                practice={practice}
+                onNavigationLockChange={handleNavigationLockChange}
+              />
+            </Suspense>
           ) : view === 'evolution' ? (
             <Suspense
               fallback={

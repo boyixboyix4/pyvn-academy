@@ -161,6 +161,16 @@ export function CommandPalette({
         },
       },
       {
+        id: 'cmd-practice',
+        group: 'Lệnh nhanh',
+        label: 'Mở Kho Luyện Đề & Active Recall (LeetCode Gym)',
+        subtitle: 'Ôn tập ngắt quãng 24h → 3d → 7d → 28d và luyện đề theo Chặng',
+        run: () => {
+          onClose();
+          onSelectView('practice');
+        },
+      },
+      {
         id: 'cmd-evolution',
         group: 'Lệnh nhanh',
         label: 'Mở Chế độ Bài toán Tiến hóa (1 Đề — Nhiều Cấp Độ)',
@@ -247,16 +257,6 @@ export function CommandPalette({
         subtitle: 'Thử nghiệm input(), time.sleep() và vòng lặp',
         run: () => {
           onSelectView('playground');
-          onClose();
-        },
-      },
-      {
-        id: 'cmd-guide',
-        group: 'Lệnh nhanh',
-        label: 'Mở Trung tâm Hướng dẫn đầy đủ',
-        subtitle: 'Xem giải phẫu Colab, 7 phím tắt cốt lõi và Click-to-Run',
-        run: () => {
-          onSelectView('guide');
           onClose();
         },
       },

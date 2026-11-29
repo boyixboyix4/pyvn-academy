@@ -7,6 +7,18 @@ import {
   saveEvolutionProgress,
 } from './evolutionStore';
 import {
+  createDefaultPracticeProgress,
+  joinPracticeState,
+  loadPracticeState,
+  mergePracticeProgress,
+  mergeReviewQueues,
+  PracticeProgressSchema,
+  ReviewEntrySchema,
+  savePracticeState,
+  splitPracticeState,
+  type ReviewEntry,
+} from './practiceStore';
+import {
   loadAllLessonProgress,
   replaceAllLessonProgress,
   type LessonProgress,
@@ -110,6 +122,9 @@ export const BackupPayloadSchema = z.object({
     .default({}),
   evolutionProgress: EvolutionProgressStateSchema.optional().default(
     createDefaultEvolutionProgress,
+  ),
+  practiceProgress: PracticeProgressSchema.optional().default(
+    createDefaultPracticeProgress,
   ),
   reviewQueue: z.array(z.unknown()).default([]),
 });
@@ -433,6 +448,9 @@ export async function buildBackupPayload(): Promise<BackupPayload> {
   const timeStatsByLesson = loadAllTimeStats();
   const refactorHistoryByLesson = loadAllRefactorHistories();
   const evolutionProgress = loadEvolutionProgress();
+  const { progress: practiceProgress, reviewQueue } = splitPracticeState(
+    loadPracticeState(),
+  );
 
   return {
     schemaVersion: 1,
@@ -445,7 +463,8 @@ export async function buildBackupPayload(): Promise<BackupPayload> {
     timeStatsByLesson,
     refactorHistoryByLesson,
     evolutionProgress,
-    reviewQueue: [],
+    practiceProgress,
+    reviewQueue,
   };
 }
 
@@ -707,7 +726,16 @@ export async function applyBackupPayload(
 
   replaceAllLessonProgress(nextProgress);
 
-  // Sync Phase-2 study data (notesByLesson, timeStatsByLesson, refactorHistoryByLesson)
+  const parseIncomingReviewQueue = (raw: unknown[] | undefined): ReviewEntry[] => {
+    const parsed: ReviewEntry[] = [];
+    for (const item of raw ?? []) {
+      const check = ReviewEntrySchema.safeParse(item);
+      if (check.success) parsed.push(check.data);
+    }
+    return parsed;
+  };
+
+  // Sync Phase-2 study data & Practice/Active Recall data
   if (mode === 'overwrite') {
     const cleanNotes: Record<string, LessonNoteEntry> = {};
     for (const [id, entry] of Object.entries(payload.notesByLesson ?? {})) {
@@ -718,6 +746,12 @@ export async function applyBackupPayload(
     replaceAllRefactorHistories(payload.refactorHistoryByLesson ?? {});
     saveEvolutionProgress(
       payload.evolutionProgress ?? createDefaultEvolutionProgress(),
+    );
+    savePracticeState(
+      joinPracticeState(
+        payload.practiceProgress ?? createDefaultPracticeProgress(),
+        parseIncomingReviewQueue(payload.reviewQueue),
+      ),
     );
   } else {
     replaceAllLessonNotes(
@@ -736,6 +770,19 @@ export async function applyBackupPayload(
       mergeEvolutionProgressStates(
         loadEvolutionProgress(),
         payload.evolutionProgress ?? createDefaultEvolutionProgress(),
+      ),
+    );
+    const localPractice = splitPracticeState(loadPracticeState());
+    savePracticeState(
+      joinPracticeState(
+        mergePracticeProgress(
+          localPractice.progress,
+          payload.practiceProgress ?? createDefaultPracticeProgress(),
+        ),
+        mergeReviewQueues(
+          localPractice.reviewQueue,
+          parseIncomingReviewQueue(payload.reviewQueue),
+        ),
       ),
     );
   }

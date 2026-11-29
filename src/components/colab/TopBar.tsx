@@ -13,11 +13,18 @@ import {
 } from '../../utils/serviceWorker';
 import { FocusSessionTimer } from '../timers/FocusSessionTimer';
 
-export type AppView = 'lesson' | 'dashboard' | 'evolution' | 'playground' | 'guide';
+export type AppView =
+  | 'lesson'
+  | 'dashboard'
+  | 'practice'
+  | 'evolution'
+  | 'playground'
+  | 'guide';
 
 export interface TopBarProps {
   view: AppView;
   onSelectView: (view: AppView) => void;
+  practiceDueCount?: number;
   activeLessonMeta: LessonMeta | null;
   activeModuleTitle: string;
   activeIndex: number;
@@ -63,6 +70,7 @@ export function TopBar({
   isCrossOriginIsolated,
   navigationLocked = false,
   navigationLockLabel = '',
+  practiceDueCount = 0,
 }: TopBarProps) {
   const [cacheState, setCacheState] = useState<SwPrecacheState>(() =>
     getSwPrecacheState(),
@@ -193,6 +201,36 @@ export function TopBar({
             <span className="2xl:hidden">
               {navigationLocked && view === 'lesson' ? '🔒 ' : ''}Tiến độ
             </span>
+          </button>
+          <button
+            type="button"
+            data-testid="nav-practice-btn"
+            aria-disabled={navigationLocked && view !== 'practice'}
+            title={
+              navigationLocked
+                ? `Đang khóa chuyển bài (còn ${navigationLockLabel})`
+                : 'Kho Luyện Đề chuẩn LeetCode & Active Recall'
+            }
+            onClick={() => onSelectView('practice')}
+            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 font-medium transition sm:px-2.5 ${
+              view === 'practice'
+                ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
+                : navigationLocked
+                  ? 'cursor-not-allowed text-[var(--text-muted)] opacity-60'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <span className="hidden sm:inline">Luyện đề</span>
+            <span className="sm:hidden">Đề</span>
+            {practiceDueCount > 0 && (
+              <span
+                data-testid="practice-due-badge"
+                aria-label={`${practiceDueCount} đợt Active Recall đến hạn`}
+                className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--accent-amber)] px-1 font-mono text-[10px] font-bold leading-none text-[#181818]"
+              >
+                {practiceDueCount}
+              </span>
+            )}
           </button>
           <button
             type="button"

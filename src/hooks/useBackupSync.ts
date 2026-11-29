@@ -30,6 +30,7 @@ import {
   loadAllLessonProgress,
   PROGRESS_UPDATED_EVENT,
 } from '../utils/progressStore';
+import { PRACTICE_UPDATED_EVENT } from '../utils/practiceStore';
 import { STUDY_DATA_UPDATED_EVENT } from '../utils/studyDataStore';
 
 export type LocalFileLinkState = 'unlinked' | 'granted' | 'needs-permission';
@@ -292,10 +293,18 @@ export function useBackupSync() {
       STUDY_DATA_UPDATED_EVENT,
       scheduleStudyDataLocalWrite,
     );
+    window.addEventListener(
+      PRACTICE_UPDATED_EVENT,
+      scheduleStudyDataLocalWrite,
+    );
     return () => {
       window.removeEventListener(PROGRESS_UPDATED_EVENT, handleProgressUpdated);
       window.removeEventListener(
         STUDY_DATA_UPDATED_EVENT,
+        scheduleStudyDataLocalWrite,
+      );
+      window.removeEventListener(
+        PRACTICE_UPDATED_EVENT,
         scheduleStudyDataLocalWrite,
       );
     };
