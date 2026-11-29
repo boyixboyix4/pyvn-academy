@@ -118,3 +118,15 @@ export function saveLessonProgress(progress: LessonProgress): void {
     window.dispatchEvent(new CustomEvent(PROGRESS_UPDATED_EVENT));
   }
 }
+
+export function replaceAllLessonProgress(
+  map: Record<string, LessonProgress>,
+): void {
+  writeAllLocalProgress(map);
+  for (const progress of Object.values(map)) {
+    mirrorToIndexedDb(progress);
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(PROGRESS_UPDATED_EVENT));
+  }
+}

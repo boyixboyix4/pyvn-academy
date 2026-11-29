@@ -15,6 +15,7 @@
   --text-secondary: #9aa0a6;
   --text-muted: #6e747b;
   --accent-colab: #f9ab00;
+  --accent-colab-solid: #d97706;
   --accent-colab-soft: rgba(249, 171, 0, 0.14);
   --accent-primary: #8ab4f8;
   --accent-primary-soft: rgba(138, 180, 248, 0.14);
@@ -46,6 +47,7 @@
   --text-secondary: #5f6368;
   --text-muted: #80868b;
   --accent-colab: #e37400;
+  --accent-colab-solid: #e37400;
   --accent-colab-soft: rgba(227, 116, 0, 0.1);
   --accent-primary: #1a73e8;
   --accent-primary-soft: rgba(26, 115, 232, 0.1);

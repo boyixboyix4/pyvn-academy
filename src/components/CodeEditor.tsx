@@ -3,8 +3,10 @@ import { basicSetup, EditorView } from 'codemirror';
 import { Compartment, EditorState, Prec, type Extension } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 import { indentWithTab } from '@codemirror/commands';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { python } from '@codemirror/lang-python';
 import { oneDark } from '@codemirror/theme-one-dark';
+import { tags } from '@lezer/highlight';
 import type { ThemeMode } from '../hooks/useTheme';
 
 export interface CodeEditorProps {
@@ -14,10 +16,20 @@ export interface CodeEditorProps {
   onGradeShortcut?: () => void;
   readOnly?: boolean;
   theme?: ThemeMode;
+  focusNonce?: number;
 }
 
 const colabDarkExtension: Extension = [
   oneDark,
+  syntaxHighlighting(
+    HighlightStyle.define([
+      {
+        tag: [tags.comment, tags.lineComment, tags.blockComment],
+        color: '#8B949E',
+        fontStyle: 'italic',
+      },
+    ]),
+  ),
   EditorView.theme(
     {
       '&': {
@@ -79,6 +91,7 @@ export function CodeEditor({
   onGradeShortcut,
   readOnly = false,
   theme = 'dark',
+  focusNonce = 0,
 }: CodeEditorProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -190,11 +203,17 @@ export function CodeEditor({
     }
   }, [value]);
 
+  useEffect(() => {
+    if (focusNonce > 0) {
+      viewRef.current?.focus();
+    }
+  }, [focusNonce]);
+
   return (
     <div
       ref={containerRef}
       data-testid="code-editor"
-      className="h-full min-h-[250px] w-full overflow-hidden bg-[var(--bg-code)] sm:min-h-[320px]"
+      className="h-full min-h-[160px] w-full overflow-hidden bg-[var(--bg-code)]"
     />
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getShortcutLabel, isMacPlatform } from '../../config/shortcuts';
-import { ALL_LESSONS, CURRICULUM_MODULES } from '../../content';
+import { ALL_LESSON_METAS, CURRICULUM_META_MODULES } from '../../content/catalog';
 import type { ThemeMode } from '../../hooks/useTheme';
 import type { LayoutMode } from '../../hooks/useWorkspacePrefs';
 import type { AppView } from './TopBar';
@@ -16,8 +16,13 @@ export interface CommandPaletteProps {
   onToggleLayout: () => void;
   onToggleFocusMode: () => void;
   onOpenScratchpad: () => void;
+  onOpenNotes: () => void;
   onOpenOutline: () => void;
   onOpenShortcutsModal: () => void;
+  onOpenBackupModal: () => void;
+  onOpenNotesHub: () => void;
+  onToggleFocusTimer: () => void;
+  onOpenCodeDiff: () => void;
   onSelectView: (view: AppView) => void;
 }
 
@@ -49,8 +54,13 @@ export function CommandPalette({
   onToggleLayout,
   onToggleFocusMode,
   onOpenScratchpad,
+  onOpenNotes,
   onOpenOutline,
   onOpenShortcutsModal,
+  onOpenBackupModal,
+  onOpenNotesHub,
+  onToggleFocusTimer,
+  onOpenCodeDiff,
   onSelectView,
 }: CommandPaletteProps) {
   const [query, setQuery] = useState('');
@@ -70,7 +80,7 @@ export function CommandPalette({
 
   const moduleTitleMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const mod of CURRICULUM_MODULES) {
+    for (const mod of CURRICULUM_META_MODULES) {
       map.set(mod.id, mod.titleVi);
     }
     return map;
@@ -78,6 +88,17 @@ export function CommandPalette({
 
   const items = useMemo<PaletteItem[]>(() => {
     const actions: PaletteItem[] = [
+      {
+        id: 'cmd-backup',
+        group: 'Lệnh nhanh',
+        label: 'Mở Sao lưu & Đồng bộ (.json / Tệp cố định / GitHub Gist)',
+        subtitle: 'Xuất/nhập sao lưu, tự lưu trên máy và đồng bộ đa thiết bị',
+        shortcut: getShortcutLabel('openBackupModal', isMac),
+        run: () => {
+          onClose();
+          onOpenBackupModal();
+        },
+      },
       {
         id: 'cmd-guide',
         group: 'Lệnh nhanh',
@@ -164,6 +185,49 @@ export function CommandPalette({
         },
       },
       {
+        id: 'cmd-notes',
+        group: 'Lệnh nhanh',
+        label: 'Mở Sổ ghi chú bài học hiện tại',
+        subtitle: 'Ghi chú Markdown, thẻ #bay-hay-gap / #pythonic và tự kiểm tra',
+        shortcut: getShortcutLabel('toggleNotes', isMac),
+        run: () => {
+          onClose();
+          onOpenNotes();
+        },
+      },
+      {
+        id: 'cmd-notes-hub',
+        group: 'Lệnh nhanh',
+        label: 'Mở Sổ Tay Cá Nhân (Tổng hợp 76 bài & Xuất .md)',
+        subtitle: 'Tìm theo nội dung, lọc thẻ và xuất toàn bộ ghi chú thành Markdown',
+        run: () => {
+          onClose();
+          onOpenNotesHub();
+        },
+      },
+      {
+        id: 'cmd-code-diff',
+        group: 'Lệnh nhanh',
+        label: 'Mở So sánh lời giải (Code Diff & AST Review)',
+        subtitle: 'Đối chiếu song song với lời giải mẫu và đo SLOC / Nesting Depth',
+        shortcut: getShortcutLabel('openCodeDiff', isMac),
+        run: () => {
+          onClose();
+          onOpenCodeDiff();
+        },
+      },
+      {
+        id: 'cmd-focus-timer',
+        group: 'Lệnh nhanh',
+        label: 'Bắt đầu / Tạm dừng Nhịp Học Sâu (50/10)',
+        subtitle: 'Bộ đếm chu kỳ học sâu trên Top Bar & Focus Mode',
+        shortcut: getShortcutLabel('toggleFocusTimer', isMac),
+        run: () => {
+          onClose();
+          onToggleFocusTimer();
+        },
+      },
+      {
         id: 'cmd-dashboard',
         group: 'Lệnh nhanh',
         label: 'Đi tới Tổng quan tiến độ & Xuất .zip',
@@ -185,7 +249,7 @@ export function CommandPalette({
       },
     ];
 
-    const lessonItems: PaletteItem[] = ALL_LESSONS.map((lesson) => ({
+    const lessonItems: PaletteItem[] = ALL_LESSON_METAS.map((lesson) => ({
       id: `lesson-${lesson.id}`,
       group: 'Bài học & Dự án',
       label: `${lesson.id} — ${lesson.titleVi}`,
@@ -215,12 +279,17 @@ export function CommandPalette({
     layoutMode,
     moduleTitleMap,
     onClose,
+    onOpenBackupModal,
+    onOpenCodeDiff,
+    onOpenNotes,
+    onOpenNotesHub,
     onOpenOutline,
     onOpenScratchpad,
     onOpenShortcutsModal,
     onSelectLesson,
     onSelectView,
     onToggleFocusMode,
+    onToggleFocusTimer,
     onToggleLayout,
     onToggleTheme,
     query,

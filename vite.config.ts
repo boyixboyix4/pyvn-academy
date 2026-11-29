@@ -16,6 +16,42 @@ export default defineConfig({
   preview: {
     headers: COOP_COEP_HEADERS,
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, '/');
+          if (
+            /\/node_modules\/(react|react-dom|scheduler)\//.test(normalized)
+          ) {
+            return 'react-vendor';
+          }
+          if (/\/node_modules\/@codemirror\/merge\//.test(normalized)) {
+            return 'codemirror-merge';
+          }
+          if (
+            /\/node_modules\/(@codemirror|codemirror)\//.test(normalized)
+          ) {
+            return 'codemirror-core';
+          }
+          if (
+            /\/node_modules\/(@lezer|style-mod|w3c-keyname|crelt)\//.test(
+              normalized,
+            )
+          ) {
+            return 'lezer-syntax';
+          }
+          if (/\/node_modules\/zod\//.test(normalized)) {
+            return 'zod';
+          }
+          if (/\/node_modules\/jszip\//.test(normalized)) {
+            return 'jszip';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],

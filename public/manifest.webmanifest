@@ -1,0 +1,32 @@
+{
+  "name": "PyVN Academy — Học Python 3.14 Tương Tác",
+  "short_name": "PyVN Academy",
+  "description": "Nền tảng học lập trình Python 3.14 tiếng Việt tương tác 100% trên trình duyệt với Pyodide WebAssembly, CodeMirror 6 và 76 bài học cùng dự án thực chiến.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#181818",
+  "theme_color": "#181818",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

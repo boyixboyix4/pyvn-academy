@@ -67,7 +67,7 @@ export function FileExplorer({
               key={name}
               className={`flex items-center rounded-md border text-xs ${
                 isActive
-                  ? 'border-[var(--accent-primary)]/60 bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                  ? 'border-[var(--accent-colab)]/65 bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
                   : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
               }`}
             >

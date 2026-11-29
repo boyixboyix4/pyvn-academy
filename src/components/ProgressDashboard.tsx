@@ -1,19 +1,36 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CURRICULUM_MODULES, type ModuleDefinition } from '../content';
+import {
+  CURRICULUM_META_MODULES,
+  type ModuleMeta,
+} from '../content/catalog';
+import { loadAllModulesForExport } from '../content/loader';
 import {
   loadAllLessonProgress,
   PROGRESS_UPDATED_EVENT,
   type LessonProgress,
 } from '../utils/progressStore';
 import {
+  computeGlobalTimeSummary,
+  formatDurationCompact,
+  loadAllLessonNotes,
+  loadAllTimeStats,
+  STUDY_DATA_UPDATED_EVENT,
+  type LessonTimeStats,
+} from '../utils/studyDataStore';
+import {
   buildLearnerProjectsZip,
-  hasEditedFiles,
   isProjectLesson,
   triggerZipDownload,
 } from '../utils/zipExporter';
+import { NotesHub } from './NotesHub';
 
 export interface ProgressDashboardProps {
   onOpenLesson: (lessonId: string) => void;
+  onOpenBackupModal: () => void;
+  canInstallPwa?: boolean;
+  onInstallPwa?: () => void;
+  activeTab?: 'overview' | 'notes';
+  onTabChange?: (tab: 'overview' | 'notes') => void;
 }
 
 const CORE_MODULE_REGEX = /^m(0[1-9]|10)-/;
@@ -34,7 +51,7 @@ function extractProjectCode(lessonId: string): string {
 }
 
 function getModuleStats(
-  mod: ModuleDefinition,
+  mod: ModuleMeta,
   progressMap: Record<string, LessonProgress>,
 ) {
   const total = mod.lessons.length;
@@ -48,21 +65,55 @@ function getModuleStats(
   return { total, completed, percent, nextLesson };
 }
 
-export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
+export function ProgressDashboard({
+  onOpenLesson,
+  onOpenBackupModal,
+  canInstallPwa = false,
+  onInstallPwa,
+  activeTab: controlledTab,
+  onTabChange,
+}: ProgressDashboardProps) {
+  const [internalTab, setInternalTab] = useState<'overview' | 'notes'>('overview');
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = (next: 'overview' | 'notes') => {
+    setInternalTab(next);
+    onTabChange?.(next);
+  };
+
   const [progressMap, setProgressMap] = useState<Record<string, LessonProgress>>(
     () => loadAllLessonProgress(),
   );
+  const [timeStatsMap, setTimeStatsMap] = useState<
+    Record<string, LessonTimeStats>
+  >(() => loadAllTimeStats());
+  const [notesCount, setNotesCount] = useState<number>(
+    () => Object.keys(loadAllLessonNotes()).length,
+  );
   const [exportNotice, setExportNotice] = useState<string | null>(null);
+  const [isExportingZip, setIsExportingZip] = useState(false);
 
   useEffect(() => {
-    const refresh = () => setProgressMap(loadAllLessonProgress());
-    window.addEventListener(PROGRESS_UPDATED_EVENT, refresh);
-    window.addEventListener('storage', refresh);
+    const refreshProgress = () => setProgressMap(loadAllLessonProgress());
+    const refreshStudy = () => {
+      setTimeStatsMap(loadAllTimeStats());
+      setNotesCount(Object.keys(loadAllLessonNotes()).length);
+    };
+    window.addEventListener(PROGRESS_UPDATED_EVENT, refreshProgress);
+    window.addEventListener(STUDY_DATA_UPDATED_EVENT, refreshStudy);
+    window.addEventListener('storage', refreshProgress);
+    window.addEventListener('storage', refreshStudy);
     return () => {
-      window.removeEventListener(PROGRESS_UPDATED_EVENT, refresh);
-      window.removeEventListener('storage', refresh);
+      window.removeEventListener(PROGRESS_UPDATED_EVENT, refreshProgress);
+      window.removeEventListener(STUDY_DATA_UPDATED_EVENT, refreshStudy);
+      window.removeEventListener('storage', refreshProgress);
+      window.removeEventListener('storage', refreshStudy);
     };
   }, []);
+
+  const timeSummary = useMemo(
+    () => computeGlobalTimeSummary(timeStatsMap),
+    [timeStatsMap],
+  );
 
   const {
     coreModules,
@@ -73,10 +124,10 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
     coreProjectBadges,
     extensionProjectBadges,
   } = useMemo(() => {
-    const coreMods = CURRICULUM_MODULES.filter((m) =>
+    const coreMods = CURRICULUM_META_MODULES.filter((m) =>
       CORE_MODULE_REGEX.test(m.id),
     );
-    const extMods = CURRICULUM_MODULES.filter(
+    const extMods = CURRICULUM_META_MODULES.filter(
       (m) => !CORE_MODULE_REGEX.test(m.id),
     );
 
@@ -90,7 +141,7 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
         : 0;
 
     const mapBadge = (
-      mod: ModuleDefinition,
+      mod: ModuleMeta,
       isCore: boolean,
     ): ProjectBadgeInfo[] =>
       mod.lessons
@@ -100,12 +151,12 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
           const passed = prog?.codingPassed === true;
           const inProgress =
             !passed &&
-            (Boolean(prog?.predictPassed) ||
-              Boolean(prog?.parsonsPassed) ||
-              hasEditedFiles(
-                prog?.savedFiles,
-                l.codingChallenge.starterFiles,
-              ));
+            Boolean(
+              prog &&
+                (prog.predictPassed ||
+                  prog.parsonsPassed ||
+                  Object.keys(prog.savedFiles ?? {}).length > 0),
+            );
           return {
             id: l.id,
             code: extractProjectCode(l.id),
@@ -133,14 +184,20 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
     (b) => b.passed,
   ).length;
 
-  const handleExportZip = () => {
-    const summary = buildLearnerProjectsZip(CURRICULUM_MODULES, progressMap);
-    triggerZipDownload(summary);
-    setExportNotice(
-      summary.exportedProjectCount > 0
-        ? `Đã tải xuống ${summary.fileName} gồm ${summary.exportedProjectCount} dự án bạn đã thực hành (${summary.exportedFileCount} tệp).`
-        : `Đã tải xuống ${summary.fileName} kèm bộ khung dự án mẫu (${summary.exportedFileCount} tệp) để luyện tập ngoại tuyến.`,
-    );
+  const handleExportZip = async () => {
+    setIsExportingZip(true);
+    try {
+      const fullModules = await loadAllModulesForExport();
+      const summary = buildLearnerProjectsZip(fullModules, progressMap);
+      triggerZipDownload(summary);
+      setExportNotice(
+        summary.exportedProjectCount > 0
+          ? `Đã tải xuống ${summary.fileName} gồm ${summary.exportedProjectCount} dự án bạn đã thực hành (${summary.exportedFileCount} tệp).`
+          : `Đã tải xuống ${summary.fileName} kèm bộ khung dự án mẫu (${summary.exportedFileCount} tệp) để luyện tập ngoại tuyến.`,
+      );
+    } finally {
+      setIsExportingZip(false);
+    }
   };
 
   return (
@@ -149,7 +206,50 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
       className="space-y-6"
       aria-label="Trang Tổng quan tiến độ học tập"
     >
-      {/* Hero Summary Card */}
+      {/* Dashboard Sub-tabs: Overview / Personal Notes Hub */}
+      <div
+        role="tablist"
+        aria-label="Mục trong Tổng quan"
+        className="flex items-center gap-1 border-b border-[var(--border-subtle)]"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'overview'}
+          data-testid="dashboard-tab-overview"
+          onClick={() => setActiveTab('overview')}
+          className={`relative px-3.5 py-2.5 text-xs font-semibold transition sm:text-sm ${
+            activeTab === 'overview'
+              ? 'text-[var(--accent-colab)] after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-[var(--accent-colab)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          Tổng quan tiến độ
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'notes'}
+          data-testid="dashboard-tab-notes"
+          onClick={() => setActiveTab('notes')}
+          className={`relative flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold transition sm:text-sm ${
+            activeTab === 'notes'
+              ? 'text-[var(--accent-colab)] after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-[var(--accent-colab)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          <span>Sổ tay cá nhân</span>
+          <span className="rounded-full bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)]">
+            {notesCount}
+          </span>
+        </button>
+      </div>
+
+      {activeTab === 'notes' ? (
+        <NotesHub onOpenLesson={onOpenLesson} />
+      ) : (
+        <>
+          {/* Hero Summary Card */}
       <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="space-y-1">
@@ -165,14 +265,40 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
             </p>
           </div>
 
-          <button
-            type="button"
-            data-testid="export-projects-zip-btn"
-            onClick={handleExportZip}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-success-solid)] px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
-          >
-            <span>Xuất toàn bộ mã dự án (.zip)</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="dashboard-backup-btn"
+              onClick={onOpenBackupModal}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-xs font-semibold text-[var(--text-primary)] transition hover:border-[var(--accent-primary)]"
+            >
+              <span>Sao lưu &amp; Đồng bộ</span>
+            </button>
+
+            {canInstallPwa && onInstallPwa && (
+              <button
+                type="button"
+                onClick={onInstallPwa}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--accent-colab)]/50 bg-[var(--accent-colab-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--accent-colab)] transition hover:opacity-90"
+              >
+                <span>Cài đặt App</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              data-testid="export-projects-zip-btn"
+              disabled={isExportingZip}
+              onClick={() => void handleExportZip()}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--accent-success-solid)] px-4 py-2.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-50 sm:text-sm"
+            >
+              <span>
+                {isExportingZip
+                  ? 'Đang đóng gói .zip...'
+                  : 'Xuất toàn bộ mã dự án (.zip)'}
+              </span>
+            </button>
+          </div>
         </div>
 
         {exportNotice && (
@@ -185,8 +311,8 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
           </div>
         )}
 
-        {/* 3 Key Metrics */}
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
+        {/* 4 Key Metrics */}
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
             <p className="text-xs text-[var(--text-secondary)]">
               Hoàn thành 10 học phần lõi
@@ -255,6 +381,28 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
             </div>
             <p className="mt-2 text-xs text-[var(--text-secondary)]">
               Web UI DOM (Pyodide FFI) &amp; Lộ trình PyQt5 cục bộ.
+            </p>
+          </div>
+
+          <div
+            data-testid="dashboard-time-stats-card"
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4"
+          >
+            <p className="text-xs text-[var(--text-secondary)]">
+              Tổng giờ luyện tập &amp; Tốc độ giải bài
+            </p>
+            <div className="mt-1 flex items-baseline justify-between">
+              <span className="font-mono text-2xl font-bold text-[var(--accent-colab)]">
+                {formatDurationCompact(timeSummary.totalPracticeSeconds)}
+              </span>
+              <span className="text-xs text-[var(--text-secondary)]">
+                {timeSummary.solvedWithTimeCount} bài bấm giờ
+              </span>
+            </div>
+            <p className="mt-2 text-[11px] text-[var(--text-secondary)]">
+              {timeSummary.averageSolveSeconds !== null
+                ? `TB ${formatDurationCompact(timeSummary.averageSolveSeconds)}/bài • Nhanh nhất ${formatDurationCompact(timeSummary.fastestSolveSeconds ?? 0)}`
+                : 'Bấm Bắt đầu trên Exercise Timebox để đo tốc độ.'}
             </p>
           </div>
         </div>
@@ -447,6 +595,8 @@ export function ProgressDashboard({ onOpenLesson }: ProgressDashboardProps) {
           ))}
         </div>
       </div>
+        </>
+      )}
     </section>
   );
 }

@@ -1,19 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getShortcutLabel, isMacPlatform } from '../../config/shortcuts';
+import type { LessonMeta } from '../../content/catalog';
+import type { BackupSyncController } from '../../hooks/useBackupSync';
+import type { FocusTimerController } from '../../hooks/useFocusTimer';
 import type { ThemeMode } from '../../hooks/useTheme';
-import type { LessonSpec } from '../../types/lesson';
 import {
   getSwPrecacheState,
   subscribeSwPrecache,
   type SwPrecacheState,
 } from '../../utils/serviceWorker';
+import { FocusSessionTimer } from '../timers/FocusSessionTimer';
 
 export type AppView = 'lesson' | 'dashboard' | 'playground' | 'guide';
 
 export interface TopBarProps {
   view: AppView;
   onSelectView: (view: AppView) => void;
-  activeLesson: LessonSpec | null;
+  activeLessonMeta: LessonMeta | null;
   activeModuleTitle: string;
   activeIndex: number;
   totalLessons: number;
@@ -23,6 +26,11 @@ export interface TopBarProps {
   onNextLesson: () => void;
   onOpenOutline: () => void;
   onOpenCommandPalette: () => void;
+  onOpenBackupModal: () => void;
+  backup: BackupSyncController;
+  focusTimer: FocusTimerController;
+  canInstallPwa?: boolean;
+  onInstallPwa?: () => void;
   theme: ThemeMode;
   onToggleTheme: (origin: { x: number; y: number }) => void;
   isCrossOriginIsolated: boolean;
@@ -31,7 +39,7 @@ export interface TopBarProps {
 export function TopBar({
   view,
   onSelectView,
-  activeLesson,
+  activeLessonMeta,
   activeModuleTitle,
   activeIndex,
   totalLessons,
@@ -41,6 +49,11 @@ export function TopBar({
   onNextLesson,
   onOpenOutline,
   onOpenCommandPalette,
+  onOpenBackupModal,
+  backup,
+  focusTimer,
+  canInstallPwa = false,
+  onInstallPwa,
   theme,
   onToggleTheme,
   isCrossOriginIsolated,
@@ -83,6 +96,26 @@ export function TopBar({
   const prevShortcut = getShortcutLabel('prevLesson', isMac);
   const nextShortcut = getShortcutLabel('nextLesson', isMac);
   const guideShortcut = getShortcutLabel('openGuide', isMac);
+  const backupShortcut = getShortcutLabel('openBackupModal', isMac);
+
+  const backupBadgeText = backup.localFileState === 'needs-permission'
+    ? 'Cấp quyền'
+    : backup.pendingGistSync
+      ? 'Chờ mạng'
+      : backup.isSyncingGist
+        ? 'Đồng bộ...'
+        : backup.lastLocalSaveTime
+          ? `Lưu ${backup.lastLocalSaveTime}`
+          : backup.lastGistSyncTime
+            ? `Gist ${backup.lastGistSyncTime}`
+            : 'Sao lưu';
+
+  const backupDotClass =
+    backup.localFileState === 'needs-permission' || backup.pendingGistSync
+      ? 'bg-[var(--accent-amber)]'
+      : backup.lastLocalSaveTime || backup.lastGistSyncTime
+        ? 'bg-[var(--accent-success)]'
+        : 'bg-[var(--text-muted)]';
 
   return (
     <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between gap-1.5 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 sm:gap-2 sm:px-4">
@@ -161,7 +194,7 @@ export function TopBar({
       </div>
 
       {/* Center: Lesson Breadcrumb + Prev/Next */}
-      {view === 'lesson' && activeLesson && (
+      {view === 'lesson' && activeLessonMeta && (
         <div className="hidden min-w-0 flex-1 items-center justify-center gap-1.5 md:flex">
           <button
             type="button"
@@ -175,7 +208,7 @@ export function TopBar({
             </span>
             <span className="text-[var(--text-muted)]">/</span>
             <span className="truncate font-medium text-[var(--text-primary)]">
-              {activeLesson.titleVi}
+              {activeLessonMeta.titleVi}
             </span>
             <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">
               ({activeIndex + 1}/{totalLessons})
@@ -207,7 +240,7 @@ export function TopBar({
         </div>
       )}
 
-      {/* Right: Command Palette, Theme Toggle, Colab RAM/Disk-style Status */}
+      {/* Right: Command Palette, Theme, Backup/Sync, PWA Install, Colab Runtime */}
       <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
         <button
           type="button"
@@ -229,7 +262,7 @@ export function TopBar({
               strokeLinecap="round"
             />
           </svg>
-          <span className="hidden lg:inline">Tìm nhanh</span>
+          <span className="hidden xl:inline">Tìm nhanh</span>
           <kbd className="hidden rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 py-0.2 font-mono text-[10px] text-[var(--text-muted)] sm:inline">
             {paletteShortcut}
           </kbd>
@@ -294,6 +327,47 @@ export function TopBar({
           )}
         </button>
 
+        {canInstallPwa && onInstallPwa && (
+          <button
+            type="button"
+            data-testid="pwa-install-btn"
+            onClick={onInstallPwa}
+            title="Cài đặt PyVN Academy thành ứng dụng độc lập"
+            className="hidden items-center gap-1 rounded-md border border-[var(--accent-colab)]/50 bg-[var(--accent-colab-soft)] px-2 py-1 text-[11px] font-semibold text-[var(--accent-colab)] transition hover:opacity-90 sm:inline-flex"
+          >
+            <span>Cài App</span>
+          </button>
+        )}
+
+        {/* Focus Session Timer (50/10) */}
+        <FocusSessionTimer timer={focusTimer} />
+
+        {/* Compact Backup & Sync Button */}
+        <button
+          type="button"
+          data-testid="topbar-backup-btn"
+          onClick={onOpenBackupModal}
+          title={`Sao lưu & Đồng bộ đa lớp (${backupShortcut})`}
+          aria-label="Mở Sao lưu và Đồng bộ"
+          className="flex items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+        >
+          <span className={`h-1.5 w-1.5 rounded-full ${backupDotClass}`} />
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            fill="none"
+            className="h-3.5 w-3.5"
+          >
+            <path
+              d="M6 15.5h8.2a3.3 3.3 0 0 0 .4-6.58A4.8 4.8 0 0 0 5.3 7.6 3.5 3.5 0 0 0 6 15.5Z"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <span className="hidden md:inline">{backupBadgeText}</span>
+        </button>
+
         {/* Colab RAM/Disk-style combined COOP/COEP + Pyodide Cache indicator */}
         <div ref={popoverRef} className="relative">
           <button
@@ -319,7 +393,7 @@ export function TopBar({
                   ? 'COOP/COEP: Đã bật'
                   : 'COOP/COEP: Dự phòng'}
               </span>
-              <span className="hidden min-[430px]:inline xl:hidden">
+              <span className="hidden min-[440px]:inline xl:hidden">
                 Py 3.14
               </span>
             </span>

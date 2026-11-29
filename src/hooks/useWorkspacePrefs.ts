@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 export type LayoutMode = 'notebook' | 'split';
-export type RailDrawer = null | 'outline' | 'files' | 'scratchpad';
+export type RailDrawer = null | 'outline' | 'files' | 'scratchpad' | 'notes';
 
 const PREFS_STORAGE_KEY = 'pyvn-academy-workspace-prefs';
 
@@ -9,17 +9,24 @@ interface StoredPrefs {
   layoutMode: LayoutMode;
   manualLayoutPinned: boolean;
   splitRatio: number;
+  editorHeightPx: number;
 }
 
 const DEFAULT_PREFS: StoredPrefs = {
   layoutMode: 'notebook',
   manualLayoutPinned: false,
   splitRatio: 44,
+  editorHeightPx: 300,
 };
 
 function clampSplitRatio(value: number): number {
   if (!Number.isFinite(value)) return DEFAULT_PREFS.splitRatio;
   return Math.min(68, Math.max(28, Math.round(value)));
+}
+
+function clampEditorHeightPx(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_PREFS.editorHeightPx;
+  return Math.min(620, Math.max(180, Math.round(value)));
 }
 
 function readStoredPrefs(): StoredPrefs {
@@ -35,6 +42,11 @@ function readStoredPrefs(): StoredPrefs {
         typeof parsed.splitRatio === 'number'
           ? parsed.splitRatio
           : DEFAULT_PREFS.splitRatio,
+      ),
+      editorHeightPx: clampEditorHeightPx(
+        typeof parsed.editorHeightPx === 'number'
+          ? parsed.editorHeightPx
+          : DEFAULT_PREFS.editorHeightPx,
       ),
     };
   } catch {
@@ -91,6 +103,13 @@ export function useWorkspacePrefs() {
     }));
   }, []);
 
+  const setEditorHeightPx = useCallback((heightPx: number) => {
+    setPrefs((prev) => ({
+      ...prev,
+      editorHeightPx: clampEditorHeightPx(heightPx),
+    }));
+  }, []);
+
   const toggleFocusMode = useCallback(() => {
     setFocusMode((prev) => !prev);
   }, []);
@@ -107,12 +126,14 @@ export function useWorkspacePrefs() {
     layoutMode: prefs.layoutMode,
     manualLayoutPinned: prefs.manualLayoutPinned,
     splitRatio: prefs.splitRatio,
+    editorHeightPx: prefs.editorHeightPx,
     focusMode,
     activeDrawer,
     toggleLayoutMode,
     setLayoutModeDirect,
     suggestLayoutForTier,
     setSplitRatio,
+    setEditorHeightPx,
     setFocusMode,
     toggleFocusMode,
     setActiveDrawer,

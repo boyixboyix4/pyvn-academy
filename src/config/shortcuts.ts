@@ -14,7 +14,9 @@ export type LessonShortcutAction =
   | 'tierConcept'
   | 'tierParsons'
   | 'tierChallenge'
-  | 'openVariables';
+  | 'openVariables'
+  | 'openCodeDiff'
+  | 'toggleExerciseTimer';
 
 export type ShortcutActionId =
   | LessonShortcutAction
@@ -24,11 +26,14 @@ export type ShortcutActionId =
   | 'openGuide'
   | 'toggleOutline'
   | 'toggleFiles'
+  | 'toggleNotes'
   | 'toggleScratchpad'
   | 'toggleFocus'
   | 'toggleLayout'
   | 'toggleTheme'
+  | 'toggleFocusTimer'
   | 'toggleShortcutsModal'
+  | 'openBackupModal'
   | 'editorBuiltIn';
 
 export interface ShortcutItem {
@@ -117,6 +122,28 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
         descriptionVi:
           'Đưa tệp mã nguồn của bài học về bộ khung starterFiles ban đầu.',
         scopeVi: 'Trong bài học',
+      },
+      {
+        id: 'exec-diff',
+        actionId: 'openCodeDiff',
+        category: 'execution',
+        keys: ['Alt', 'D'],
+        labelVi: 'So sánh lời giải (Code Diff & AST)',
+        descriptionVi:
+          'Mở đối chiếu song song với lời giải chuẩn và đánh giá Pythonic bằng AST khi đã mở khóa.',
+        scopeVi: 'Khi bài đã Pass / mở 3 gợi ý',
+        tryable: true,
+      },
+      {
+        id: 'exec-timer',
+        actionId: 'toggleExerciseTimer',
+        category: 'execution',
+        keys: ['Alt', 'B'],
+        labelVi: 'Bắt đầu / Tạm dừng Hẹn giờ bài tập',
+        descriptionVi:
+          'Bật hoặc tạm dừng đồng hồ đếm ngược cho bài tập hiện tại (Exercise Timebox).',
+        scopeVi: 'Trong bài học',
+        tryable: true,
       },
     ],
   },
@@ -250,6 +277,17 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
         tryable: true,
       },
       {
+        id: 'ws-notes',
+        actionId: 'toggleNotes',
+        category: 'workspace',
+        keys: ['Alt', 'N'],
+        labelVi: 'Mở/đóng Sổ ghi chú bài học',
+        descriptionVi:
+          'Ghi chú Markdown theo từng bài, gắn thẻ #bay-hay-gap / #pythonic và tự động lưu.',
+        scopeVi: 'Trong bài học / Mọi nơi',
+        tryable: true,
+      },
+      {
         id: 'ws-focus',
         actionId: 'toggleFocus',
         category: 'workspace',
@@ -257,6 +295,17 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
         labelVi: 'Bật/tắt Focus Mode',
         descriptionVi:
           'Ẩn Top Bar và Icon Rail, trả 100% không gian cho bài đang học.',
+        scopeVi: 'Mọi nơi',
+        tryable: true,
+      },
+      {
+        id: 'ws-focus-timer',
+        actionId: 'toggleFocusTimer',
+        category: 'workspace',
+        keys: ['Alt', 'Shift', 'T'],
+        labelVi: 'Bắt đầu / Tạm dừng Đồng hồ học sâu',
+        descriptionVi:
+          'Điều khiển chu kỳ học sâu 50/10 hoặc 25/5 ngay trên Top Bar / Focus Mode.',
         scopeVi: 'Mọi nơi',
         tryable: true,
       },
@@ -291,6 +340,17 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
         labelVi: 'Mở bảng tra cứu phím tắt nhanh',
         descriptionVi:
           'Hiện hộp thoại tra nhanh phím tắt (nhấn ? khi không gõ văn bản hoặc Alt+/).',
+        scopeVi: 'Mọi nơi',
+        tryable: true,
+      },
+      {
+        id: 'ws-backup',
+        actionId: 'openBackupModal',
+        category: 'workspace',
+        keys: ['Alt', 'Shift', 'B'],
+        labelVi: 'Mở Sao lưu & Đồng bộ đa lớp',
+        descriptionVi:
+          'Xuất/nhập JSON, tự lưu tệp cố định trên máy và đồng bộ GitHub Secret Gist.',
         scopeVi: 'Mọi nơi',
         tryable: true,
       },
@@ -436,13 +496,16 @@ const ALT_CODE_MAP: Record<string, ShortcutActionId> = {
   KeyX: 'stop',
   KeyL: 'clearTerminal',
   KeyR: 'resetFiles',
+  KeyD: 'openCodeDiff',
   KeyG: 'openGuide',
   KeyO: 'toggleOutline',
   KeyE: 'toggleFiles',
   KeyV: 'openVariables',
   KeyP: 'toggleScratchpad',
+  KeyN: 'toggleNotes',
   KeyF: 'toggleFocus',
   KeyT: 'toggleTheme',
+  KeyB: 'toggleExerciseTimer',
   Backslash: 'toggleLayout',
   Slash: 'toggleShortcutsModal',
   Digit1: 'tierConcept',
@@ -455,13 +518,16 @@ const ALT_KEY_MAP: Record<string, ShortcutActionId> = {
   x: 'stop',
   l: 'clearTerminal',
   r: 'resetFiles',
+  d: 'openCodeDiff',
   g: 'openGuide',
   o: 'toggleOutline',
   e: 'toggleFiles',
   v: 'openVariables',
   p: 'toggleScratchpad',
+  n: 'toggleNotes',
   f: 'toggleFocus',
   t: 'toggleTheme',
+  b: 'toggleExerciseTimer',
   '\\': 'toggleLayout',
   '/': 'toggleShortcutsModal',
   '1': 'tierConcept',
@@ -508,6 +574,12 @@ export function matchGlobalShortcut(
     }
 
     if (event.shiftKey) {
+      if (event.code === 'KeyT' || keyLower === 't') {
+        return 'toggleFocusTimer';
+      }
+      if (event.code === 'KeyB' || keyLower === 'b') {
+        return 'openBackupModal';
+      }
       return null;
     }
 

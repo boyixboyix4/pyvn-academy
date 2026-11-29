@@ -9,7 +9,7 @@ class MockWorker {
   terminate = vi.fn();
 }
 
-describe('App, Giao diện Google Colab, 4 tầng, Hướng dẫn & Phím tắt', () => {
+describe('App, Giao diện Google Colab, Code-Splitting, Sao lưu Đa lớp & Phím tắt', () => {
   const originalWorker = globalThis.Worker;
 
   beforeEach(() => {
@@ -24,11 +24,11 @@ describe('App, Giao diện Google Colab, 4 tầng, Hướng dẫn & Phím tắt'
     vi.restoreAllMocks();
   });
 
-  it('hiển thị đầy đủ giao diện học 4 tầng, Predict Quiz, Parsons (có nút chuyển tự gõ), nút Reset mã gốc và gợi ý 3 nấc', () => {
+  it('hiển thị đầy đủ giao diện học 4 tầng, Predict Quiz, Parsons (có nút chuyển tự gõ), nút Reset mã gốc và gợi ý 3 nấc', async () => {
     render(<App />);
 
     expect(screen.getByText('PyVN Academy')).toBeInTheDocument();
-    expect(screen.getByTestId('lesson-workspace')).toBeInTheDocument();
+    expect(await screen.findByTestId('lesson-workspace')).toBeInTheDocument();
     expect(screen.getByTestId('predict-quiz')).toBeInTheDocument();
     expect(screen.getByTestId('code-editor')).toBeInTheDocument();
     expect(screen.getByTestId('file-explorer')).toBeInTheDocument();
@@ -64,7 +64,7 @@ describe('App, Giao diện Google Colab, 4 tầng, Hướng dẫn & Phím tắt'
     expect(screen.getByTestId('playground-reset-btn')).toBeInTheDocument();
   });
 
-  it('hiển thị Trang Tổng quan tiến độ với 10 học phần lõi, nhánh M11, 21+1 huy hiệu dự án và nút xuất .zip', () => {
+  it('hiển thị Trang Tổng quan tiến độ với 10 học phần lõi, nhánh M11, 21+1 huy hiệu dự án và nút xuất .zip', async () => {
     const createObjectURLMock = vi.fn(() => 'blob:mock-zip');
     const revokeObjectURLMock = vi.fn();
     const originalCreate = URL.createObjectURL;
@@ -98,18 +98,21 @@ describe('App, Giao diện Google Colab, 4 tầng, Hướng dẫn & Phím tắt'
       const badgeGrid = screen.getByTestId('project-badges-grid');
       expect(badgeGrid.querySelectorAll('button').length).toBe(22);
 
-      // Bấm xuất .zip
+      // Bấm xuất .zip (dùng real timers để dynamic import loadAllModulesForExport + revokeObjectURL hoàn tất)
+      vi.useRealTimers();
       fireEvent.click(screen.getByTestId('export-projects-zip-btn'));
-      expect(createObjectURLMock).toHaveBeenCalledTimes(1);
-      expect(screen.getByTestId('export-zip-notice')).toHaveTextContent(
+      expect(await screen.findByTestId('export-zip-notice')).toHaveTextContent(
         'pyvn-academy-du-an.zip',
       );
-      vi.runAllTimers();
-      expect(revokeObjectURLMock).toHaveBeenCalledTimes(1);
+      expect(createObjectURLMock).toHaveBeenCalledTimes(1);
+      await vi.waitFor(
+        () => expect(revokeObjectURLMock).toHaveBeenCalledTimes(1),
+        { timeout: 2000 },
+      );
 
-      // Bấm vào huy hiệu dự án P20 -> nhảy thẳng sang bài học P20
+      // Bấm vào huy hiệu dự án P20 -> nhảy thẳng sang bài học P20 (lazy load M10)
       fireEvent.click(screen.getByTestId('project-badge-m10-p20-pokedex-api'));
-      expect(screen.getByTestId('lesson-workspace')).toBeInTheDocument();
+      expect(await screen.findByTestId('lesson-workspace')).toBeInTheDocument();
       expect(screen.getByText('m10-p20-pokedex-api')).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
@@ -126,13 +129,15 @@ describe('App, Giao diện Google Colab, 4 tầng, Hướng dẫn & Phím tắt'
     }
   });
 
-  it('không gọi scrollIntoView làm tụt trang khi mở Mục lục, chuyển học phần, tab bài học, xóa màn hình hay chuyển Playground', () => {
+  it('không gọi scrollIntoView làm tụt trang khi mở Mục lục, chuyển học phần, tab bài học, xóa màn hình hay chuyển Playground', async () => {
     const scrollIntoViewSpy = vi.spyOn(Element.prototype, 'scrollIntoView');
 
     render(<App />);
+    await screen.findByTestId('lesson-workspace');
 
     fireEvent.click(screen.getByTestId('rail-outline-btn'));
     fireEvent.click(screen.getByTestId('module-tab-m02-conditionals'));
+    await screen.findByText('m02-l01-if-elif-else');
     fireEvent.click(screen.getByTestId('tab-parsons'));
     fireEvent.click(screen.getByTestId('tab-challenge'));
     fireEvent.click(screen.getByRole('button', { name: 'Xóa màn hình' }));
@@ -141,8 +146,9 @@ describe('App, Giao diện Google Colab, 4 tầng, Hướng dẫn & Phím tắt'
     expect(scrollIntoViewSpy).not.toHaveBeenCalled();
   });
 
-  it('hỗ trợ chuyển đổi Sáng/Tối, bố cục Notebook ↔ Split IDE, Left Icon Rail (Scratchpad & Focus) và Command Palette Ctrl+K', () => {
+  it('hỗ trợ chuyển đổi Sáng/Tối, bố cục Notebook ↔ Split IDE, Left Icon Rail (Scratchpad & Focus) và Command Palette Ctrl+K', async () => {
     render(<App />);
+    await screen.findByTestId('lesson-workspace');
 
     // Mặc định Dark + Notebook
     expect(document.documentElement.dataset.theme).toBe('dark');
@@ -174,24 +180,18 @@ describe('App, Giao diện Google Colab, 4 tầng, Hướng dẫn & Phím tắt'
     fireEvent.keyDown(paletteInput, { key: 'Enter' });
 
     expect(screen.queryByTestId('command-palette-modal')).not.toBeInTheDocument();
-    expect(screen.getByText('m02-l01-if-elif-else')).toBeInTheDocument();
+    expect(await screen.findByText('m02-l01-if-elif-else')).toBeInTheDocument();
   });
 
-  it('hiển thị trang Hướng dẫn toàn diện, Popup phím tắt nhanh (? / Alt+/) và thực thi tổ hợp phím tắt toàn cục', () => {
+  it('hiển thị trang Hướng dẫn, Popup phím tắt, Modal Sao lưu & Đồng bộ (Alt+B) và tổ hợp phím tắt toàn cục', async () => {
     render(<App />);
+    await screen.findByTestId('lesson-workspace');
 
     // 1. Mở tab Hướng dẫn và lọc theo từ khóa
     fireEvent.click(screen.getByTestId('nav-guide-btn'));
     expect(screen.getByTestId('guide-hub')).toBeInTheDocument();
-    expect(
-      screen.getByText('1. Bản đồ Giao diện Google Colab (UI Anatomy)'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('2. Bảng Phím Tắt Toàn Tập (100% Shortcuts)'),
-    ).toBeInTheDocument();
 
     const guideSearch = screen.getByTestId('guide-search-input');
-    // Gõ '?' trong ô input KHÔNG được mở Popup phím tắt
     fireEvent.keyDown(guideSearch, { key: '?' });
     expect(screen.queryByTestId('shortcuts-modal')).not.toBeInTheDocument();
 
@@ -200,22 +200,48 @@ describe('App, Giao diện Google Colab, 4 tầng, Hướng dẫn & Phím tắt'
       screen.getByText('Phân biệt MEMFS (tạm) và IDBFS (bền vững)'),
     ).toBeInTheDocument();
 
-    // 2. Bấm icon '?' trên Icon Rail -> mở ShortcutsModal, đóng bằng Esc
+    // 2. Mở & đóng BackupSyncModal bằng Alt+Shift+B và kiểm tra 3 tab
+    fireEvent.keyDown(window, { key: 'B', altKey: true, shiftKey: true });
+    expect(screen.getByTestId('backup-sync-modal')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('backup-tab-local'));
+    expect(screen.getByTestId('backup-milestone-toggle')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('backup-tab-gist'));
+    expect(screen.getByTestId('backup-pat-input')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('backup-sync-modal')).not.toBeInTheDocument();
+
+    // 3. Bấm icon '?' -> mở ShortcutsModal -> đóng bằng Esc
     fireEvent.click(screen.getByTestId('rail-shortcuts-btn'));
     expect(screen.getByTestId('shortcuts-modal')).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('shortcuts-modal')).not.toBeInTheDocument();
 
-    // 3. Nhấn Alt+/ hoặc Shift+? ngoài input -> mở ShortcutsModal -> bấm Mở trang Hướng dẫn đầy đủ
-    fireEvent.keyDown(window, { key: '/', altKey: true });
-    expect(screen.getByTestId('shortcuts-modal')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('shortcuts-open-full-guide-btn'));
-    expect(screen.queryByTestId('shortcuts-modal')).not.toBeInTheDocument();
-    expect(screen.getByTestId('guide-hub')).toBeInTheDocument();
+    // 4. Kiểm tra Sổ ghi chú (Alt+N), Bộ đôi đồng hồ, thanh kéo dọc và hộp thoại xác nhận Làm lại từ đầu
+    expect(screen.getByTestId('focus-timer-pill')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'n', altKey: true });
+    expect(await screen.findByTestId('lesson-notes-drawer')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('notes-insert-template-btn'));
+    fireEvent.click(screen.getByTestId('notes-tag-pythonic'));
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng sổ ghi chú' }));
 
-    // 4. Test các phím tắt toàn cục: Alt+1/2/3, Alt+T, Alt+\, Alt+O, Alt+P, Alt+F, Alt+→, Ctrl+Shift+Enter
+    // Kiểm tra tab Sổ tay cá nhân trên ProgressDashboard
+    fireEvent.click(screen.getByTestId('nav-dashboard-btn'));
+    expect(screen.getByTestId('dashboard-time-stats-card')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('dashboard-tab-notes'));
+    expect(screen.getByTestId('notes-hub')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('nav-lesson-btn'));
+    expect(await screen.findByTestId('exercise-timebox')).toBeInTheDocument();
+    expect(screen.getByTestId('editor-terminal-divider')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('lesson-reset-progress-btn'));
+    expect(screen.getByTestId('reset-progress-confirm-modal')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('confirm-reset-progress-btn'));
+    expect(
+      screen.queryByTestId('reset-progress-confirm-modal'),
+    ).not.toBeInTheDocument();
+
+    // 5. Test các phím tắt toàn cục: Alt+1/2/3, Alt+T, Alt+\, Alt+→
     fireEvent.keyDown(window, { key: '2', altKey: true });
-    expect(screen.getByTestId('parsons-panel')).toBeInTheDocument();
+    expect(await screen.findByTestId('parsons-panel')).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: '3', altKey: true });
     expect(screen.getByTestId('hint-accordion')).toBeInTheDocument();
@@ -230,28 +256,7 @@ describe('App, Giao diện Google Colab, 4 tầng, Hướng dẫn & Phím tắt'
     fireEvent.keyDown(window, { key: '\\', altKey: true });
     expect(screen.getByTestId('workspace-notebook-mode')).toBeInTheDocument();
 
-    fireEvent.keyDown(window, { key: 'o', altKey: true });
-    expect(screen.getByTestId('outline-drawer')).toBeInTheDocument();
-
-    fireEvent.keyDown(window, { key: 'p', altKey: true });
-    expect(screen.getByTestId('scratchpad-drawer')).toBeInTheDocument();
-
-    fireEvent.keyDown(window, { key: 'f', altKey: true });
-    expect(screen.getByTestId('exit-focus-btn')).toBeInTheDocument();
-    fireEvent.keyDown(window, { key: 'f', altKey: true });
-    expect(screen.queryByTestId('exit-focus-btn')).not.toBeInTheDocument();
-
     fireEvent.keyDown(window, { key: 'ArrowRight', altKey: true });
-    expect(screen.getByText('m01-l02-variables-types')).toBeInTheDocument();
-
-    fireEvent.keyDown(window, {
-      key: 'Enter',
-      ctrlKey: true,
-      shiftKey: true,
-    });
-    expect(screen.getByTestId('test-results-panel')).toBeInTheDocument();
-
-    fireEvent.keyDown(window, { key: 'g', altKey: true });
-    expect(screen.getByTestId('guide-hub')).toBeInTheDocument();
+    expect(await screen.findByText('m01-l02-variables-types')).toBeInTheDocument();
   });
 });

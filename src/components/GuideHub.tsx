@@ -79,6 +79,15 @@ const UI_ANATOMY_ITEMS: UiAnatomyItem[] = [
     shortcutAction: 'toggleScratchpad',
   },
   {
+    id: 'rail-notes',
+    badge: '📝',
+    titleVi: 'Sổ ghi chú bài học (Per-lesson Notes)',
+    locationVi: 'Icon Rail bên trái • Mục thứ 5',
+    descriptionVi:
+      'Viết/xem trước Markdown theo từng bài, gắn thẻ #bay-hay-gap / #pythonic / #can-on và lưu lỗi/mẹo 1 chạm.',
+    shortcutAction: 'toggleNotes',
+  },
+  {
     id: 'rail-shortcuts',
     badge: '?',
     titleVi: 'Tra cứu Phím tắt Nhanh',
@@ -176,14 +185,32 @@ const FEATURE_GUIDES: FeatureGuideItem[] = [
   },
   {
     id: 'feat-dashboard-zip',
-    tag: 'Theo dõi & Xuất mã',
-    titleVi: 'Trang Tổng quan tiến độ, 22 Huy hiệu & Xuất .zip',
+    tag: 'Sao lưu & Xuất mã',
+    titleVi: 'Sao lưu Đa lớp, Đồng bộ GitHub Gist, PWA & Xuất .zip',
     summaryVi:
-      'Xem phần trăm hoàn thành 10 học phần lõi (M1→M10), bộ sưu tập 21+1 huy hiệu dự án, và tải toàn bộ mã nguồn dự án đã thực hành về máy dưới dạng tệp .zip chỉ với 1 cú nhấp chuột.',
+      'Dữ liệu học (76 bài, mã nguồn, IDBFS, ghi chú, thống kê thời gian & lịch sử refactor) có thể xuất/nhập JSON (Gộp thông minh hoặc Ghi đè), tự động ghi vào 1 tệp cố định trên máy (File System Access API), tự tải theo mốc, hoặc đồng bộ ngầm qua GitHub Secret Gist.',
     tipVi:
-      'Mẹo: Bấm thẳng vào bất kỳ huy hiệu dự án nào trên trang Tiến độ để nhảy ngay tới dự án đó.',
+      'Mẹo: Nhấn Alt+Shift+B bất cứ lúc nào để mở hộp thoại Sao lưu & Đồng bộ; GitHub Token chỉ lưu riêng cục bộ và không bao giờ lọt vào tệp sao lưu.',
     ctaLabel: 'Xem Tổng quan tiến độ',
     ctaType: 'dashboard',
+  },
+  {
+    id: 'feat-code-diff-ast',
+    tag: 'Tăng tốc tư duy',
+    titleVi: 'So sánh Lời giải (Code Diff) & Đánh giá AST Pythonic',
+    summaryVi:
+      'Sau khi Pass 100% (hoặc mở đủ 3 nấc gợi ý), mở màn hình Code Diff Song song / Unified (Alt+D) kèm bộ phân tích AST Python 3.14 đo SLOC, Max Nesting Depth, nhận diện kỹ thuật Pythonic và lưu lịch sử Refactor.',
+    tipVi:
+      'Mẹo: Bấm "Lưu mẹo vào sổ" ngay cạnh gợi ý Pythonic để chép thẳng vào ghi chú của bài học.',
+  },
+  {
+    id: 'feat-notes-and-timers',
+    tag: 'Ghi chú & Tập trung',
+    titleVi: 'Sổ Ghi Chú 1 Chạm & Bộ Đôi Đồng Hồ (50/10 + Exercise Timebox)',
+    summaryVi:
+      'Lưu lỗi trực tiếp từ ViErrorCard với 1 cú bấm, quản lý toàn bộ ghi chú tại tab "Sổ tay cá nhân" và xuất ra .md. Kết hợp đồng hồ Nhịp Học Sâu (Alt+Shift+T) và Hẹn giờ bài tập (Alt+B) có chế độ Linh hoạt hoặc Thi đấu.',
+    tipVi:
+      'Mẹo: Bạn có thể kéo thanh chia ngang giữa trình soạn mã và Terminal hoặc thu gọn Terminal để có nhiều dòng viết code hơn.',
   },
 ];
 

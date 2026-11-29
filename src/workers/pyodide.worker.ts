@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 
+import astReviewPySource from '../python/ast_review.py?raw';
 import graderPySource from '../python/grader.py?raw';
 import tracerPySource from '../python/tracer.py?raw';
 import viErrorsPySource from '../python/vi_errors.py?raw';
@@ -13,6 +14,7 @@ import {
   STDIN_CTRL_CANCELLED,
   STDIN_CTRL_IDLE,
   STDIN_CTRL_READY,
+  type AstReviewResult,
   type GradeResult,
   type MainToWorkerMessage,
   type TraceResult,
@@ -334,6 +336,9 @@ async function initializePyodide(
     pyodide.FS.writeFile('/pyvn_lib/tracer.py', tracerPySource, {
       encoding: 'utf8',
     });
+    pyodide.FS.writeFile('/pyvn_lib/ast_review.py', astReviewPySource, {
+      encoding: 'utf8',
+    });
     pyodide.FS.writeFile(
       '/pyvn_lib/pyvn_http.py',
       `"""Cầu nối gọi REST API HTTPS thật trực tiếp từ Pyodide Web Worker."""
@@ -363,6 +368,7 @@ if "/pyvn_lib" not in _sys.path:
 import vi_errors as _vi_errors
 import grader as _grader
 import tracer as _tracer
+import ast_review as _ast_review
 
 def _pyvn_sleep(seconds):
     if seconds < 0:
@@ -651,6 +657,74 @@ _json.dumps(_tres, ensure_ascii=False)
   }
 }
 
+function handleReview(
+  msg: Extract<MainToWorkerMessage, { type: 'review' }>,
+): void {
+  if (!pyodide) {
+    postWorkerMessage({
+      type: 'review_result',
+      runId: msg.runId,
+      durationMs: 0,
+      result: {
+        ok: false,
+        errorVi: 'Môi trường Python chưa sẵn sàng để phân tích AST.',
+        userSloc: 0,
+        solutionSloc: 0,
+        userMaxNesting: 0,
+        solutionMaxNesting: 0,
+        pythonicTips: [],
+        pep8Hints: [],
+        matchedTechniques: [],
+      },
+    });
+    return;
+  }
+
+  const startedAt = performance.now();
+  try {
+    const payload = JSON.stringify({
+      userCode: msg.userCode,
+      solutionCode: msg.solutionCode,
+    });
+    pyodide.globals.set('_pyvn_review_payload', payload);
+    const rawResult = String(
+      pyodide.runPython(`
+_rp = _json.loads(_pyvn_review_payload)
+_rres = _ast_review.review_code_pythonic(
+    user_source=_rp["userCode"],
+    solution_source=_rp["solutionCode"],
+)
+_json.dumps(_rres, ensure_ascii=False)
+`),
+    );
+    const result = JSON.parse(rawResult) as AstReviewResult;
+    postWorkerMessage({
+      type: 'review_result',
+      runId: msg.runId,
+      durationMs: Math.round(performance.now() - startedAt),
+      result,
+    });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    postWorkerMessage({
+      type: 'review_result',
+      runId: msg.runId,
+      durationMs: Math.round(performance.now() - startedAt),
+      result: {
+        ok: false,
+        errorVi: `Lỗi phân tích AST: ${message}`,
+        userSloc: 0,
+        solutionSloc: 0,
+        userMaxNesting: 0,
+        solutionMaxNesting: 0,
+        pythonicTips: [],
+        pep8Hints: [],
+        matchedTechniques: [],
+      },
+    });
+  }
+}
+
 workerScope.onmessage = (event: MessageEvent<MainToWorkerMessage>) => {
   const msg = event.data;
   if (msg.type === 'init') {
@@ -661,5 +735,7 @@ workerScope.onmessage = (event: MessageEvent<MainToWorkerMessage>) => {
     handleGrade(msg);
   } else if (msg.type === 'trace') {
     handleTrace(msg);
+  } else if (msg.type === 'review') {
+    handleReview(msg);
   }
 };

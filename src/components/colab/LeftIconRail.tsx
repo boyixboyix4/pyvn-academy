@@ -6,6 +6,7 @@ export interface LeftIconRailProps {
   activeDrawer: RailDrawer;
   onToggleDrawer: (drawer: Exclude<RailDrawer, null>) => void;
   onOpenVariables: () => void;
+  hasCurrentLessonNote?: boolean;
   shortcutsOpen: boolean;
   onToggleShortcuts: () => void;
   focusMode: boolean;
@@ -17,6 +18,7 @@ export function LeftIconRail({
   activeDrawer,
   onToggleDrawer,
   onOpenVariables,
+  hasCurrentLessonNote = false,
   shortcutsOpen,
   onToggleShortcuts,
   focusMode,
@@ -28,6 +30,7 @@ export function LeftIconRail({
   const filesShortcut = getShortcutLabel('toggleFiles', isMac);
   const variablesShortcut = getShortcutLabel('openVariables', isMac);
   const scratchpadShortcut = getShortcutLabel('toggleScratchpad', isMac);
+  const notesShortcut = getShortcutLabel('toggleNotes', isMac);
   const shortcutsShortcut = getShortcutLabel('toggleShortcutsModal', isMac);
   const focusShortcut = getShortcutLabel('toggleFocus', isMac);
 
@@ -137,6 +140,45 @@ export function LeftIconRail({
               />
             </svg>
           </button>
+
+          <button
+            type="button"
+            data-testid="rail-notes-btn"
+            onClick={() => onToggleDrawer('notes')}
+            title={`Sổ ghi chú bài học (${notesShortcut})`}
+            aria-label="Sổ ghi chú bài học"
+            className={`${itemBase} ${activeDrawer === 'notes' ? activeClass : ''}`}
+          >
+            {activeDrawer === 'notes' && (
+              <span className="absolute left-0 h-5 w-0.5 rounded-r bg-[var(--accent-colab)]" />
+            )}
+            {hasCurrentLessonNote && (
+              <span
+                data-testid="rail-notes-dot"
+                aria-hidden="true"
+                className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[var(--accent-colab)] ring-2 ring-[var(--bg-surface)]"
+              />
+            )}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              fill="none"
+              className="h-4.5 w-4.5"
+            >
+              <path
+                d="M5.5 3.5h7.2L15.5 6.3v10.2a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1Z"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M7.5 9h5M7.5 12h5M7.5 14.5h3"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+              />
+            </svg>
+          </button>
         </div>
 
         <div className="flex flex-col items-center gap-1.5">
@@ -224,6 +266,20 @@ export function LeftIconRail({
           }`}
         >
           <span>Nháp</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onToggleDrawer('notes')}
+          className={`relative flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium ${
+            activeDrawer === 'notes'
+              ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
+              : 'text-[var(--text-secondary)]'
+          }`}
+        >
+          <span>Ghi chú</span>
+          {hasCurrentLessonNote && (
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-colab)]" />
+          )}
         </button>
         <button
           type="button"

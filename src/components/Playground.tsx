@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { m01L01IntroPrint } from '../content/modules/m01-basics';
 import type { ThemeMode } from '../hooks/useTheme';
 import { usePythonRunner } from '../hooks/usePythonRunner';
 import { CodeEditor } from './CodeEditor';
@@ -15,7 +14,14 @@ const PRESETS: PlaygroundPreset[] = [
   {
     id: 'm01-l01',
     label: 'Bài mẫu M1-L1',
-    code: m01L01IntroPrint.codingChallenge.solutionCode,
+    code: `# Phiếu chào mừng Quán Cà Phê Sáng Việt (Python 3.14)
+print("=== QUÁN CÀ PHÊ SÁNG VIỆT ===")
+print("Cà phê sữa đá", 25000, "VNĐ", sep=" - ")
+print("Tổng 2 ly:", 25000 * 2)
+print("Phí giao hàng:", 0, "VNĐ")
+print("Trạng thái:", end=" ")
+print("Sẵn sàng phục vụ!")
+`,
   },
   {
     id: 'input-vi',

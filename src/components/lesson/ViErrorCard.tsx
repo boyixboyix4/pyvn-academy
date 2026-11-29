@@ -1,24 +1,51 @@
+import { useState } from 'react';
 import type { ViErrorInfo } from '../../workers/protocol';
 
 export interface ViErrorCardProps {
   error: ViErrorInfo;
+  onSaveErrorToNotes?: (error: ViErrorInfo) => void;
 }
 
-export function ViErrorCard({ error }: ViErrorCardProps) {
+export function ViErrorCard({ error, onSaveErrorToNotes }: ViErrorCardProps) {
+  const [savedToast, setSavedToast] = useState(false);
+
+  const handleSave = () => {
+    if (!onSaveErrorToNotes) return;
+    onSaveErrorToNotes(error);
+    setSavedToast(true);
+    window.setTimeout(() => setSavedToast(false), 3000);
+  };
+
   return (
     <div
       data-testid="vi-error-card"
       className="rounded-xl border border-[var(--accent-danger)]/45 bg-[var(--accent-danger-soft)] p-4 text-xs"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-mono font-bold text-[var(--accent-danger)]">
           Lỗi {error.errorType}
         </span>
-        {error.line !== null && (
-          <span className="rounded bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-[11px] text-[var(--accent-danger)]">
-            Dòng {error.line}
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {error.line !== null && (
+            <span className="rounded bg-[var(--bg-canvas)] px-2 py-0.5 font-mono text-[11px] text-[var(--accent-danger)]">
+              Dòng {error.line}
+            </span>
+          )}
+          {onSaveErrorToNotes && (
+            <button
+              type="button"
+              data-testid="vi-error-save-note-btn"
+              onClick={handleSave}
+              className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold transition ${
+                savedToast
+                  ? 'border-[var(--accent-success)]/50 bg-[var(--accent-success-soft)] text-[var(--accent-success)]'
+                  : 'border-[var(--border-strong)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:border-[var(--accent-colab)] hover:text-[var(--accent-colab)]'
+              }`}
+            >
+              {savedToast ? '✔ Đã lưu vào sổ' : 'Lưu lỗi vào sổ'}
+            </button>
+          )}
+        </div>
       </div>
 
       <dl className="mt-3 space-y-2 leading-relaxed">

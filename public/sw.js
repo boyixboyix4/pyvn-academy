@@ -1,7 +1,8 @@
-/* PyVN Academy Service Worker — Precache Pyodide 314.0.7 core assets (COOP/COEP safe) */
+/* PyVN Academy Service Worker — Offline PWA App Shell + Pyodide 314.0.7 Cache + COOP/COEP Safe */
 
 const PYODIDE_VERSION = '314.0.7';
-const CACHE_NAME = `pyvn-pyodide-v${PYODIDE_VERSION}-r4`;
+const CACHE_NAME = `pyvn-pyodide-v${PYODIDE_VERSION}-r8`;
+const APP_SHELL_CACHE = 'pyvn-app-shell-v5';
 const PYODIDE_BASE_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
 
 const PYODIDE_CORE_FILES = [
@@ -23,6 +24,41 @@ let lastStatus = {
   currentFile: '',
 };
 
+function getAppShellUrls() {
+  const scope = self.registration.scope;
+  return [
+    new URL('./', scope).href,
+    new URL('./index.html', scope).href,
+    new URL('./manifest.webmanifest', scope).href,
+    new URL('./icons/favicon.svg', scope).href,
+    new URL('./icons/icon-192.png', scope).href,
+  ];
+}
+
+function withCrossOriginIsolationHeaders(response) {
+  if (!response || response.status === 0 || response.type === 'opaque') {
+    return response;
+  }
+  if (
+    response.headers.get('Cross-Origin-Opener-Policy') === 'same-origin' &&
+    response.headers.get('Cross-Origin-Embedder-Policy') === 'credentialless'
+  ) {
+    return response;
+  }
+  const isNullBodyStatus =
+    response.status === 204 ||
+    response.status === 205 ||
+    response.status === 304;
+  const newHeaders = new Headers(response.headers);
+  newHeaders.set('Cross-Origin-Opener-Policy', 'same-origin');
+  newHeaders.set('Cross-Origin-Embedder-Policy', 'credentialless');
+  return new Response(isNullBodyStatus ? null : response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: newHeaders,
+  });
+}
+
 async function broadcastStatus(payload) {
   lastStatus = payload;
   const clients = await self.clients.matchAll({
@@ -34,6 +70,23 @@ async function broadcastStatus(payload) {
       type: 'SW_PRECACHE_STATUS',
       payload,
     });
+  }
+}
+
+async function precacheAppShell() {
+  try {
+    const cache = await caches.open(APP_SHELL_CACHE);
+    const urls = getAppShellUrls();
+    await Promise.allSettled(
+      urls.map(async (url) => {
+        const resp = await fetch(url, { cache: 'no-cache' });
+        if (resp.status === 200) {
+          await cache.put(url, resp);
+        }
+      }),
+    );
+  } catch {
+    // Ignore offline app-shell precache error
   }
 }
 
@@ -111,10 +164,12 @@ async function precachePyodideCore() {
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then(() => {
-      // Do not block SW install on large WASM download; precache runs asynchronously
-      void precachePyodideCore();
-    }),
+    Promise.all([
+      precacheAppShell(),
+      caches.open(CACHE_NAME).then(() => {
+        void precachePyodideCore();
+      }),
+    ]),
   );
 });
 
@@ -124,7 +179,11 @@ self.addEventListener('activate', (event) => {
       const keys = await caches.keys();
       await Promise.all(
         keys
-          .filter((key) => key.startsWith('pyvn-pyodide-') && key !== CACHE_NAME)
+          .filter(
+            (key) =>
+              (key.startsWith('pyvn-pyodide-') && key !== CACHE_NAME) ||
+              (key.startsWith('pyvn-app-shell-') && key !== APP_SHELL_CACHE),
+          )
           .map((key) => caches.delete(key)),
       );
       await self.clients.claim();
@@ -149,6 +208,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
 
+  // 1. Pyodide CDN WASM/stdlib cache-first
   if (request.url.startsWith(PYODIDE_BASE_URL)) {
     event.respondWith(
       (async () => {
@@ -170,33 +230,91 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Inject COOP/COEP headers on same-origin responses when host (e.g. GitHub Pages)
-  // does not send them natively, enabling SharedArrayBuffer / crossOriginIsolated.
+  // 2. Same-origin requests: App Shell offline support + COOP/COEP header injection
   const requestUrl = new URL(request.url);
   if (
     requestUrl.origin === self.location.origin &&
     (request.cache !== 'only-if-cached' || request.mode === 'same-origin')
   ) {
+    // Skip APP_SHELL_CACHE for worker scripts to avoid cross-context worker stalls
+    if (
+      request.destination === 'worker' ||
+      request.destination === 'sharedworker' ||
+      request.destination === 'serviceworker'
+    ) {
+      event.respondWith(
+        (async () => {
+          const response = await fetch(request);
+          return withCrossOriginIsolationHeaders(response);
+        })(),
+      );
+      return;
+    }
+
+    // Navigation requests: network-first (bypassing 304 conditional traps) with cached fallback
+    if (request.mode === 'navigate') {
+      event.respondWith(
+        (async () => {
+          const cache = await caches.open(APP_SHELL_CACHE);
+          try {
+            const netResp = await fetch(request.url, {
+              cache: 'no-cache',
+              credentials: 'same-origin',
+            });
+            if (netResp.status === 200) {
+              event.waitUntil(
+                cache.put(request.url, netResp.clone()).catch(() => {}),
+              );
+            }
+            return withCrossOriginIsolationHeaders(netResp);
+          } catch {
+            const fallbackUrl = new URL('./index.html', self.registration.scope).href;
+            const cached =
+              (await cache.match(request.url)) ||
+              (await cache.match(fallbackUrl));
+            if (cached) {
+              return withCrossOriginIsolationHeaders(cached);
+            }
+            return Response.error();
+          }
+        })(),
+      );
+      return;
+    }
+
+    // Hashed assets, lazy module chunks & PWA icons/manifest: cache-first preserving request mode/credentials
+    if (
+      requestUrl.pathname.includes('/assets/') ||
+      requestUrl.pathname.includes('/icons/') ||
+      requestUrl.pathname.endsWith('manifest.webmanifest')
+    ) {
+      event.respondWith(
+        (async () => {
+          const cache = await caches.open(APP_SHELL_CACHE);
+          const cached = await cache.match(request);
+          if (cached) {
+            return withCrossOriginIsolationHeaders(cached);
+          }
+          const netResp = await fetch(request);
+          if (
+            netResp.status === 200 &&
+            (netResp.type === 'basic' || netResp.type === 'cors')
+          ) {
+            event.waitUntil(
+              cache.put(request, netResp.clone()).catch(() => {}),
+            );
+          }
+          return withCrossOriginIsolationHeaders(netResp);
+        })(),
+      );
+      return;
+    }
+
+    // Other same-origin GET requests: inject COOP/COEP
     event.respondWith(
       (async () => {
         const response = await fetch(request);
-        if (response.status === 0) {
-          return response;
-        }
-        if (
-          response.headers.get('Cross-Origin-Opener-Policy') === 'same-origin' &&
-          response.headers.get('Cross-Origin-Embedder-Policy') === 'credentialless'
-        ) {
-          return response;
-        }
-        const newHeaders = new Headers(response.headers);
-        newHeaders.set('Cross-Origin-Opener-Policy', 'same-origin');
-        newHeaders.set('Cross-Origin-Embedder-Policy', 'credentialless');
-        return new Response(response.body, {
-          status: response.status,
-          statusText: response.statusText,
-          headers: newHeaders,
-        });
+        return withCrossOriginIsolationHeaders(response);
       })(),
     );
   }

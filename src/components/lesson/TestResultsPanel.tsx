@@ -5,12 +5,20 @@ export interface TestResultsPanelProps {
   testCases: LessonTestCase[];
   gradeResult: GradeResult | null;
   isGrading: boolean;
+  codingPassed?: boolean;
+  unlockedHintLevel?: number;
+  onOpenCodeDiff?: () => void;
+  onRequestEarlyUnlockDiff?: () => void;
 }
 
 export function TestResultsPanel({
   testCases,
   gradeResult,
   isGrading,
+  codingPassed = false,
+  unlockedHintLevel = 0,
+  onOpenCodeDiff,
+  onRequestEarlyUnlockDiff,
 }: TestResultsPanelProps) {
   const publicTests = testCases.filter((tc) => !tc.isHidden);
   const hiddenTests = testCases.filter((tc) => tc.isHidden);
@@ -126,6 +134,44 @@ export function TestResultsPanel({
               <li key={idx}>{warn}</li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {(onOpenCodeDiff || onRequestEarlyUnlockDiff) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-3 text-xs">
+          {codingPassed && onOpenCodeDiff ? (
+            <>
+              <span className="text-[11px] text-[var(--accent-success)]">
+                Đã mở khóa đối chiếu lời giải &amp; phân tích AST Pythonic
+              </span>
+              <button
+                type="button"
+                data-testid="open-code-diff-btn"
+                onClick={onOpenCodeDiff}
+                className="rounded-lg bg-[var(--accent-colab-solid)] px-3 py-1.5 font-semibold text-white transition hover:opacity-90"
+              >
+                So sánh lời giải (Code Diff)
+              </button>
+            </>
+          ) : unlockedHintLevel >= 3 && onRequestEarlyUnlockDiff ? (
+            <>
+              <span className="text-[11px] text-[var(--text-secondary)]">
+                Bạn đã mở đủ 3 nấc gợi ý cho bài này.
+              </span>
+              <button
+                type="button"
+                data-testid="early-unlock-diff-btn"
+                onClick={onRequestEarlyUnlockDiff}
+                className="rounded-lg border border-[var(--accent-amber)]/55 bg-[var(--accent-amber-soft)] px-3 py-1.5 font-semibold text-[var(--accent-amber)] transition hover:opacity-90"
+              >
+                Mở sớm lời giải
+              </button>
+            </>
+          ) : (
+            <span className="text-[11px] text-[var(--text-muted)]">
+              🔒 So sánh lời giải sẽ tự mở khóa khi bạn đạt Pass 100% (hoặc sau khi mở đủ 3 nấc gợi ý).
+            </span>
+          )}
         </div>
       )}
     </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   getShortcutLabel,
   isMacPlatform,
@@ -15,12 +15,22 @@ import {
   type LessonProgress,
 } from '../../utils/progressStore';
 import {
+  appendToLessonNote,
+  countPythonSloc,
+  loadLessonRefactorHistory,
+  markPeekedSolutionBeforePass,
+  recordFirstPassOrRefactor,
+  STUDY_DATA_UPDATED_EVENT,
+  type LessonRefactorHistory,
+} from '../../utils/studyDataStore';
+import {
   extractWebAudioFrequency,
   playAlarmTone,
 } from '../../utils/webAudio';
-import type { VfsMode } from '../../workers/protocol';
+import type { AstReviewTip, VfsMode, ViErrorInfo } from '../../workers/protocol';
 import { CodeEditor } from '../CodeEditor';
 import { TerminalPanel } from '../TerminalPanel';
+import { ExerciseTimebox } from '../timers/ExerciseTimebox';
 import { ConceptAndQuizPanel } from './ConceptAndQuizPanel';
 import {
   DomSandboxPanel,
@@ -33,13 +43,19 @@ import { StepVisualizerPanel } from './StepVisualizerPanel';
 import { TestResultsPanel } from './TestResultsPanel';
 import { ViErrorCard } from './ViErrorCard';
 
+const LazyCodeDiffModal = lazy(() =>
+  import('./CodeDiffModal').then((mod) => ({ default: mod.CodeDiffModal })),
+);
+
 export interface LessonWorkspaceProps {
   lesson: LessonSpec;
   theme: ThemeMode;
   layoutMode: LayoutMode;
   splitRatio: number;
+  editorHeightPx: number;
   focusMode: boolean;
   onSplitRatioChange: (ratio: number) => void;
+  onEditorHeightChange: (heightPx: number) => void;
   onToggleLayout: () => void;
   onSuggestLayoutForTier: (tier: 'concept' | 'parsons' | 'challenge') => void;
   filesDrawerOpen: boolean;
@@ -55,8 +71,10 @@ export function LessonWorkspace({
   theme,
   layoutMode,
   splitRatio,
+  editorHeightPx,
   focusMode,
   onSplitRatioChange,
+  onEditorHeightChange,
   onToggleLayout,
   onSuggestLayoutForTier,
   filesDrawerOpen,
@@ -77,9 +95,34 @@ export function LessonWorkspace({
   const [livePokeResult, setLivePokeResult] = useState<string | null>(null);
   const [isFetchingPoke, setIsFetchingPoke] = useState<boolean>(false);
   const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
+  const [isDraggingEditorHeight, setIsDraggingEditorHeight] =
+    useState<boolean>(false);
+  const [terminalCollapsed, setTerminalCollapsed] = useState<boolean>(false);
+  const [diffModalOpen, setDiffModalOpen] = useState<boolean>(false);
+  const [diffUnlockedEarly, setDiffUnlockedEarly] = useState<boolean>(false);
+  const [earlyUnlockConfirmOpen, setEarlyUnlockConfirmOpen] =
+    useState<boolean>(false);
+  const [resetProgressConfirmOpen, setResetProgressConfirmOpen] =
+    useState<boolean>(false);
+  const [refactorHistory, setRefactorHistory] =
+    useState<LessonRefactorHistory | null>(() =>
+      loadLessonRefactorHistory(lesson.id),
+    );
+  const [codingPassedNonce, setCodingPassedNonce] = useState<number>(0);
+  const [firstTypeNonce, setFirstTypeNonce] = useState<number>(0);
+  const [exerciseTimerToggleNonce, setExerciseTimerToggleNonce] =
+    useState<number>(0);
+  const [editorFocusNonce, setEditorFocusNonce] = useState<number>(0);
+
   const lastAudioSignatureRef = useRef<string>('');
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
+  const editorDragStartRef = useRef<{
+    startY: number;
+    startHeight: number;
+  } | null>(null);
   const lastHandledNonceRef = useRef<number>(0);
+  const lastTrackedGradeRef = useRef<object | null>(null);
+  const typedThisLessonRef = useRef<boolean>(false);
 
   const isMac = useMemo(() => isMacPlatform(), []);
   const runShortcut = getShortcutLabel('run', isMac);
@@ -113,10 +156,23 @@ export function LessonWorkspace({
     setActiveOutputTab('terminal');
     setAudioNotice(null);
     setLivePokeResult(null);
+    setDiffModalOpen(false);
+    setDiffUnlockedEarly(false);
+    setEarlyUnlockConfirmOpen(false);
+    setResetProgressConfirmOpen(false);
+    setRefactorHistory(loadLessonRefactorHistory(lesson.id));
+    typedThisLessonRef.current = false;
+    lastTrackedGradeRef.current = null;
     lastAudioSignatureRef.current = '';
     runner.clearOutput();
     runner.clearResults();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lesson.id]);
+
+  useEffect(() => {
+    const refresh = () => setRefactorHistory(loadLessonRefactorHistory(lesson.id));
+    window.addEventListener(STUDY_DATA_UPDATED_EVENT, refresh);
+    return () => window.removeEventListener(STUDY_DATA_UPDATED_EVENT, refresh);
   }, [lesson.id]);
 
   // Tự động phát chuông Web Audio API khi stdout xuất tín hiệu "[WEB AUDIO <freq>Hz]" ở bài M9 P19
@@ -139,16 +195,36 @@ export function LessonWorkspace({
     saveLessonProgress(progress);
   }, [progress]);
 
-  // Mark codingPassed when grade succeeds
-  useEffect(() => {
-    if (runner.gradeResult?.passed && !progress.codingPassed) {
-      setProgress((prev) => ({ ...prev, codingPassed: true }));
-    }
-  }, [progress.codingPassed, runner.gradeResult?.passed]);
-
   const activeFileContent = progress.savedFiles[activeFile] ?? '';
   const mainPyCode = progress.savedFiles['main.py'] ?? '';
   const isBusy = runner.isRunning || runner.isGrading || runner.isTracing;
+
+  // Mark codingPassed and record refactor/solve time when grade succeeds
+  useEffect(() => {
+    const grade = runner.gradeResult;
+    if (!grade?.passed || lastTrackedGradeRef.current === grade) {
+      return;
+    }
+    lastTrackedGradeRef.current = grade;
+    if (!progress.codingPassed) {
+      setProgress((prev) => ({ ...prev, codingPassed: true }));
+    }
+    const updatedHistory = recordFirstPassOrRefactor(
+      lesson.id,
+      mainPyCode,
+      countPythonSloc(mainPyCode),
+      0,
+    );
+    setRefactorHistory(updatedHistory);
+    setCodingPassedNonce((prev) => prev + 1);
+    runner.reviewCode(mainPyCode, lesson.codingChallenge.solutionCode);
+  }, [
+    lesson.codingChallenge.solutionCode,
+    lesson.id,
+    mainPyCode,
+    progress.codingPassed,
+    runner,
+  ]);
 
   // Handle global shortcut actions dispatched from App.tsx or GuideHub
   useEffect(() => {
@@ -160,6 +236,7 @@ export function LessonWorkspace({
     switch (shortcutAction.type) {
       case 'run': {
         if (runner.status === 'ready' && !isBusy) {
+          setTerminalCollapsed(false);
           setActiveOutputTab('terminal');
           const preloadedLines = preloadedStdinText
             .split(/\r?\n/)
@@ -232,6 +309,7 @@ export function LessonWorkspace({
         break;
       }
       case 'openVariables': {
+        setTerminalCollapsed(false);
         setActiveOutputTab('visualizer');
         if (
           runner.traceResult === null &&
@@ -244,15 +322,31 @@ export function LessonWorkspace({
         }
         break;
       }
+      case 'openCodeDiff': {
+        if (progress.codingPassed || diffUnlockedEarly) {
+          runner.reviewCode(mainPyCode, lesson.codingChallenge.solutionCode);
+          setDiffModalOpen(true);
+        } else if (progress.unlockedHintLevel >= 3) {
+          setEarlyUnlockConfirmOpen(true);
+        }
+        break;
+      }
+      case 'toggleExerciseTimer': {
+        setExerciseTimerToggleNonce((prev) => prev + 1);
+        break;
+      }
     }
   }, [
+    diffUnlockedEarly,
     isBusy,
     lesson.codingChallenge,
     lesson.parsonsTask,
     mainPyCode,
     onSuggestLayoutForTier,
     preloadedStdinText,
+    progress.codingPassed,
     progress.savedFiles,
+    progress.unlockedHintLevel,
     runner,
     shortcutAction,
     vfsMode,
@@ -282,6 +376,30 @@ export function LessonWorkspace({
       window.removeEventListener('pointerup', handlePointerUp);
     };
   }, [isDraggingSplit, onSplitRatioChange]);
+
+  // Vertical resizable divider between CodeEditor and Terminal
+  useEffect(() => {
+    if (!isDraggingEditorHeight) return;
+
+    const handlePointerMove = (event: PointerEvent) => {
+      const origin = editorDragStartRef.current;
+      if (!origin) return;
+      const nextHeight = origin.startHeight + (event.clientY - origin.startY);
+      onEditorHeightChange(nextHeight);
+    };
+
+    const handlePointerUp = () => {
+      setIsDraggingEditorHeight(false);
+      editorDragStartRef.current = null;
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+    };
+  }, [isDraggingEditorHeight, onEditorHeightChange]);
 
   const handleTestWebAudio = () => {
     const outcome = playAlarmTone(880);
@@ -328,6 +446,10 @@ export function LessonWorkspace({
   };
 
   const updateFileContent = (fileName: string, content: string) => {
+    if (!typedThisLessonRef.current) {
+      typedThisLessonRef.current = true;
+      setFirstTypeNonce((prev) => prev + 1);
+    }
     setProgress((prev) => ({
       ...prev,
       savedFiles: {
@@ -335,6 +457,41 @@ export function LessonWorkspace({
         [fileName]: content,
       },
     }));
+  };
+
+  const handleOpenCodeDiff = () => {
+    runner.reviewCode(mainPyCode, lesson.codingChallenge.solutionCode);
+    setDiffModalOpen(true);
+  };
+
+  const handleSaveErrorToNotes = (err: ViErrorInfo) => {
+    const codeLines = mainPyCode.split(/\r?\n/);
+    const lineSnippet =
+      err.line && err.line >= 1 && err.line <= codeLines.length
+        ? codeLines[err.line - 1]?.trim() ?? ''
+        : '';
+    const blockLines = [
+      `### Bẫy vừa dính: \`${err.errorType}\`${err.line ? ` (Dòng ${err.line})` : ''}`,
+      `- **Nguyên nhân:** ${err.causeVi}`,
+      `- **Gợi ý sửa:** ${err.suggestionVi}`,
+    ];
+    if (lineSnippet) {
+      blockLines.push('```python', lineSnippet, '```');
+    }
+    appendToLessonNote(lesson.id, blockLines.join('\n'), ['#bay-hay-gap']);
+    setResetToast('Đã lưu lỗi và dòng code vào Sổ ghi chú (#bay-hay-gap).');
+    window.setTimeout(() => setResetToast(null), 2600);
+  };
+
+  const handleSaveTipToNotes = (tip: AstReviewTip) => {
+    const blockLines = [
+      `### Mẹo Pythonic: ${tip.titleVi}`,
+      `- ${tip.detailVi}`,
+    ];
+    if (tip.snippet.trim()) {
+      blockLines.push('```python', tip.snippet.trim(), '```');
+    }
+    appendToLessonNote(lesson.id, blockLines.join('\n'), ['#pythonic']);
   };
 
   const handleCreateFile = (name: string) => {
@@ -373,6 +530,7 @@ export function LessonWorkspace({
 
   const handleRun = () => {
     if (runner.status !== 'ready' || isBusy) return;
+    setTerminalCollapsed(false);
     setActiveOutputTab('terminal');
     const preloadedLines = preloadedStdinText
       .split(/\r?\n/)
@@ -391,6 +549,7 @@ export function LessonWorkspace({
   };
 
   const handleTrace = () => {
+    setTerminalCollapsed(false);
     setActiveOutputTab('visualizer');
     const firstStdin = lesson.codingChallenge.testCases[0]?.stdinLines ?? [];
     runner.traceCode(mainPyCode, firstStdin);
@@ -424,6 +583,13 @@ export function LessonWorkspace({
           <span className="text-xs text-[var(--text-secondary)]">
             ~{lesson.estimatedMinutes} phút
           </span>
+          <ExerciseTimebox
+            lessonId={lesson.id}
+            estimatedMinutes={lesson.estimatedMinutes}
+            codingPassedSignal={codingPassedNonce}
+            firstTypeSignal={firstTypeNonce}
+            toggleSignal={exerciseTimerToggleNonce}
+          />
         </div>
         <h2 className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-xl">
           {lesson.titleVi}
@@ -439,16 +605,8 @@ export function LessonWorkspace({
         </span>
         <button
           type="button"
-          onClick={() => {
-            setProgress(
-              createDefaultProgress(
-                lesson.id,
-                lesson.codingChallenge.starterFiles,
-              ),
-            );
-            runner.clearOutput();
-            runner.clearResults();
-          }}
+          data-testid="lesson-reset-progress-btn"
+          onClick={() => setResetProgressConfirmOpen(true)}
           className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
         >
           Làm lại từ đầu
@@ -472,7 +630,7 @@ export function LessonWorkspace({
         onClick={() => handleSelectTier('concept')}
         className={`relative px-3 py-2.5 text-xs font-semibold transition ${
           activeTier === 'concept'
-            ? 'text-[var(--accent-primary)] after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-[var(--accent-primary)]'
+            ? 'text-[var(--accent-colab)] after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-[var(--accent-colab)]'
             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
         }`}
       >
@@ -489,7 +647,7 @@ export function LessonWorkspace({
         onClick={() => handleSelectTier('parsons')}
         className={`relative px-3 py-2.5 text-xs font-semibold transition disabled:opacity-35 ${
           activeTier === 'parsons'
-            ? 'text-[var(--accent-primary)] after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-[var(--accent-primary)]'
+            ? 'text-[var(--accent-colab)] after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-[var(--accent-colab)]'
             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
         }`}
       >
@@ -505,7 +663,7 @@ export function LessonWorkspace({
         onClick={() => handleSelectTier('challenge')}
         className={`relative px-3 py-2.5 text-xs font-semibold transition ${
           activeTier === 'challenge'
-            ? 'text-[var(--accent-primary)] after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-[var(--accent-primary)]'
+            ? 'text-[var(--accent-colab)] after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:bg-[var(--accent-colab)]'
             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
         }`}
       >
@@ -567,6 +725,10 @@ export function LessonWorkspace({
             testCases={lesson.codingChallenge.testCases}
             gradeResult={runner.gradeResult}
             isGrading={runner.isGrading}
+            codingPassed={progress.codingPassed}
+            unlockedHintLevel={progress.unlockedHintLevel}
+            onOpenCodeDiff={handleOpenCodeDiff}
+            onRequestEarlyUnlockDiff={() => setEarlyUnlockConfirmOpen(true)}
           />
         </div>
       )}
@@ -683,24 +845,46 @@ export function LessonWorkspace({
           </div>
         </div>
 
-        <div
-          className={
-            layoutMode === 'split'
-              ? 'h-[280px] lg:h-[340px]'
-              : 'h-[280px] sm:h-[320px]'
-          }
-        >
+        <div className="overflow-hidden" style={{ height: `${editorHeightPx}px` }}>
           <CodeEditor
             value={activeFileContent}
             onChange={(val) => updateFileContent(activeFile, val)}
             onRunShortcut={handleRun}
             onGradeShortcut={handleGrade}
             theme={theme}
+            focusNonce={editorFocusNonce}
           />
+        </div>
+
+        {/* Vertical Resizable Divider between CodeEditor & Terminal */}
+        <div
+          role="separator"
+          aria-orientation="horizontal"
+          data-testid="editor-terminal-divider"
+          aria-label="Kéo để chỉnh chiều cao trình soạn thảo"
+          title="Kéo lên/xuống để chỉnh chiều cao khung mã • Nhấp đúp để đặt lại"
+          onPointerDown={(event) => {
+            editorDragStartRef.current = {
+              startY: event.clientY,
+              startHeight: editorHeightPx,
+            };
+            setIsDraggingEditorHeight(true);
+          }}
+          onDoubleClick={() => onEditorHeightChange(300)}
+          className={`relative z-10 flex h-2.5 select-none cursor-row-resize items-center justify-center border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)] transition hover:bg-[var(--accent-colab-soft)] ${
+            isDraggingEditorHeight ? 'bg-[var(--accent-colab-soft)]' : ''
+          }`}
+        >
+          <span className="h-0.5 w-10 rounded-full bg-[var(--border-strong)]" />
         </div>
       </div>
 
-      {runner.lastViError && <ViErrorCard error={runner.lastViError} />}
+      {runner.lastViError && (
+        <ViErrorCard
+          error={runner.lastViError}
+          onSaveErrorToNotes={handleSaveErrorToNotes}
+        />
+      )}
 
       {supportsWebAudio && (
         <div
@@ -769,78 +953,100 @@ export function LessonWorkspace({
 
       {/* Output Tabs */}
       <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setActiveOutputTab('terminal')}
-            className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
-              activeOutputTab === 'terminal'
-                ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
-                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            Terminal đầu ra
-          </button>
-          <button
-            type="button"
-            data-testid="visualizer-tab-btn"
-            onClick={() => setActiveOutputTab('visualizer')}
-            className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
-              activeOutputTab === 'visualizer'
-                ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--accent-primary)]'
-                : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            Trực quan hóa từng dòng
-            {runner.traceResult
-              ? ` (${runner.traceResult.steps.length} bước)`
-              : ''}
-          </button>
-          {supportsDomSandbox && (
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              data-testid="dom-sandbox-tab-btn"
-              onClick={() => setActiveOutputTab('dom_sandbox')}
+              onClick={() => {
+                setTerminalCollapsed(false);
+                setActiveOutputTab('terminal');
+              }}
               className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
-                activeOutputTab === 'dom_sandbox'
-                  ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--accent-primary)]'
+                activeOutputTab === 'terminal'
+                  ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                   : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              Khung DOM Sandbox (
-              {extractHtmlWidgetsFromOutputs(runner.outputs).length})
+              Terminal đầu ra
             </button>
-          )}
+            <button
+              type="button"
+              data-testid="visualizer-tab-btn"
+              onClick={() => {
+                setTerminalCollapsed(false);
+                setActiveOutputTab('visualizer');
+              }}
+              className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
+                activeOutputTab === 'visualizer'
+                  ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--accent-colab)]'
+                  : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              Trực quan hóa từng dòng
+              {runner.traceResult
+                ? ` (${runner.traceResult.steps.length} bước)`
+                : ''}
+            </button>
+            {supportsDomSandbox && (
+              <button
+                type="button"
+                data-testid="dom-sandbox-tab-btn"
+                onClick={() => {
+                  setTerminalCollapsed(false);
+                  setActiveOutputTab('dom_sandbox');
+                }}
+                className={`rounded-md border px-2.5 py-1 text-xs font-medium transition ${
+                  activeOutputTab === 'dom_sandbox'
+                    ? 'border-[var(--border-strong)] bg-[var(--bg-elevated)] text-[var(--accent-colab)]'
+                    : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                Khung DOM Sandbox (
+                {extractHtmlWidgetsFromOutputs(runner.outputs).length})
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            data-testid="toggle-terminal-collapse-btn"
+            onClick={() => setTerminalCollapsed((prev) => !prev)}
+            className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+          >
+            {terminalCollapsed ? 'Mở rộng Terminal ▾' : 'Thu gọn Terminal ▴'}
+          </button>
         </div>
 
-        {activeOutputTab === 'terminal' ? (
-          <TerminalPanel
-            status={runner.status}
-            statusMessageVi={runner.statusMessageVi}
-            pythonVersion={runner.pythonVersion}
-            isRunning={runner.isRunning}
-            waitingForInput={runner.waitingForInput}
-            isCrossOriginIsolated={runner.isCrossOriginIsolated}
-            outputs={runner.outputs}
-            lastDurationMs={runner.lastDurationMs}
-            preloadedStdinText={preloadedStdinText}
-            onPreloadedStdinChange={setPreloadedStdinText}
-            onSubmitStdin={runner.submitStdin}
-            onClear={runner.clearOutput}
-          />
-        ) : activeOutputTab === 'dom_sandbox' && supportsDomSandbox ? (
-          <DomSandboxPanel outputs={runner.outputs} theme={theme} />
-        ) : (
-          <StepVisualizerPanel
-            sourceCode={mainPyCode}
-            traceResult={runner.traceResult}
-            isTracing={runner.isTracing}
-            onRunTrace={handleTrace}
-            canTrace={runner.status === 'ready' && !isBusy}
-          />
-        )}
+        {!terminalCollapsed &&
+          (activeOutputTab === 'terminal' ? (
+            <TerminalPanel
+              status={runner.status}
+              statusMessageVi={runner.statusMessageVi}
+              pythonVersion={runner.pythonVersion}
+              isRunning={runner.isRunning}
+              waitingForInput={runner.waitingForInput}
+              isCrossOriginIsolated={runner.isCrossOriginIsolated}
+              outputs={runner.outputs}
+              lastDurationMs={runner.lastDurationMs}
+              preloadedStdinText={preloadedStdinText}
+              onPreloadedStdinChange={setPreloadedStdinText}
+              onSubmitStdin={runner.submitStdin}
+              onClear={runner.clearOutput}
+            />
+          ) : activeOutputTab === 'dom_sandbox' && supportsDomSandbox ? (
+            <DomSandboxPanel outputs={runner.outputs} theme={theme} />
+          ) : (
+            <StepVisualizerPanel
+              sourceCode={mainPyCode}
+              traceResult={runner.traceResult}
+              isTracing={runner.isTracing}
+              onRunTrace={handleTrace}
+              canTrace={runner.status === 'ready' && !isBusy}
+            />
+          ))}
 
-        {supportsDomSandbox &&
+        {!terminalCollapsed &&
+          supportsDomSandbox &&
           activeOutputTab === 'terminal' &&
           extractHtmlWidgetsFromOutputs(runner.outputs).length > 0 && (
             <DomSandboxPanel outputs={runner.outputs} theme={theme} />
@@ -892,7 +1098,7 @@ export function LessonWorkspace({
                     key={fileName}
                     className={`flex items-center justify-between rounded-lg border px-2.5 py-2 text-xs ${
                       isSelected
-                        ? 'border-[var(--accent-primary)]/50 bg-[var(--accent-primary-soft)] text-[var(--accent-primary)]'
+                        ? 'border-[var(--accent-colab)]/55 bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
                         : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)]'
                     }`}
                   >
@@ -985,6 +1191,125 @@ export function LessonWorkspace({
             {codeCellBlock}
           </div>
         </div>
+      )}
+
+      {/* Confirm Reset Progress Modal */}
+      {resetProgressConfirmOpen && (
+        <div
+          data-testid="reset-progress-confirm-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Xác nhận làm lại từ đầu"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setResetProgressConfirmOpen(false);
+          }}
+        >
+          <div className="w-full max-w-sm space-y-3 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-5 text-xs shadow-2xl">
+            <h3 className="text-sm font-bold text-[var(--text-primary)]">
+              Làm lại bài học này từ đầu?
+            </h3>
+            <p className="leading-relaxed text-[var(--text-secondary)]">
+              Thao tác này sẽ xóa trạng thái 3 mốc (Lý thuyết, Xếp khối, Thực hành)
+              và đưa mã nguồn của bài <strong>{lesson.id}</strong> về khung ban đầu.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setResetProgressConfirmOpen(false)}
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-[var(--text-secondary)]"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                data-testid="confirm-reset-progress-btn"
+                onClick={() => {
+                  setProgress(
+                    createDefaultProgress(
+                      lesson.id,
+                      lesson.codingChallenge.starterFiles,
+                    ),
+                  );
+                  runner.clearOutput();
+                  runner.clearResults();
+                  setResetProgressConfirmOpen(false);
+                }}
+                className="rounded-lg bg-[var(--accent-danger-solid)] px-3.5 py-1.5 font-semibold text-white"
+              >
+                Xác nhận làm lại
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Early Unlock Solution Modal */}
+      {earlyUnlockConfirmOpen && (
+        <div
+          data-testid="early-unlock-confirm-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cảnh báo mở sớm lời giải"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setEarlyUnlockConfirmOpen(false);
+          }}
+        >
+          <div className="w-full max-w-md space-y-3 rounded-2xl border border-[var(--accent-amber)]/55 bg-[var(--bg-elevated)] p-5 text-xs shadow-2xl">
+            <h3 className="text-sm font-bold text-[var(--accent-amber)]">
+              Mở sớm lời giải chuẩn?
+            </h3>
+            <p className="leading-relaxed text-[var(--text-primary)]">
+              Xem lời giải trước sẽ đánh dấu bài này là{' '}
+              <strong>&lsquo;Đã xem gợi ý tối đa&rsquo;</strong> và chưa tính Pass cho
+              đến khi bạn tự viết lại.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setEarlyUnlockConfirmOpen(false)}
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-[var(--text-secondary)]"
+              >
+                Tiếp tục tự giải
+              </button>
+              <button
+                type="button"
+                data-testid="confirm-early-unlock-diff-btn"
+                onClick={() => {
+                  const updated = markPeekedSolutionBeforePass(lesson.id);
+                  setRefactorHistory(updated);
+                  setDiffUnlockedEarly(true);
+                  setEarlyUnlockConfirmOpen(false);
+                  handleOpenCodeDiff();
+                }}
+                className="rounded-lg bg-[var(--accent-colab-solid)] px-3.5 py-1.5 font-semibold text-white"
+              >
+                Đồng ý mở lời giải
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Lazy-loaded Code Diff & AST Review Modal */}
+      {diffModalOpen && (
+        <Suspense fallback={null}>
+          <LazyCodeDiffModal
+            isOpen={diffModalOpen}
+            lessonTitleVi={`${lesson.id} — ${lesson.titleVi}`}
+            userCode={mainPyCode}
+            solutionCode={lesson.codingChallenge.solutionCode}
+            theme={theme}
+            reviewResult={runner.reviewResult}
+            isReviewing={runner.isReviewing}
+            refactorHistory={refactorHistory}
+            peekedBeforePass={Boolean(refactorHistory?.peekedBeforePass)}
+            onClose={() => setDiffModalOpen(false)}
+            onRefactorFocusEditor={() => setEditorFocusNonce((n) => n + 1)}
+            onSaveTipToNotes={handleSaveTipToNotes}
+          />
+        </Suspense>
       )}
     </section>
   );

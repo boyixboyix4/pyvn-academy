@@ -61,6 +61,26 @@ export interface TraceResult {
   error: ViErrorInfo | null;
 }
 
+export interface AstReviewTip {
+  id: string;
+  category: 'pythonic' | 'pep8';
+  titleVi: string;
+  detailVi: string;
+  snippet: string;
+}
+
+export interface AstReviewResult {
+  ok: boolean;
+  errorVi?: string | null;
+  userSloc: number;
+  solutionSloc: number;
+  userMaxNesting: number;
+  solutionMaxNesting: number;
+  pythonicTips: AstReviewTip[];
+  pep8Hints: AstReviewTip[];
+  matchedTechniques: string[];
+}
+
 export const PYODIDE_VERSION = '314.0.7';
 export const PYODIDE_INDEX_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
 export const PYODIDE_MJS_URL = `${PYODIDE_INDEX_URL}pyodide.mjs`;
@@ -106,6 +126,12 @@ export type MainToWorkerMessage =
       code: string;
       stdinLines?: string[];
       maxSteps?: number;
+    }
+  | {
+      type: 'review';
+      runId: number;
+      userCode: string;
+      solutionCode: string;
     };
 
 export type WorkerToMainMessage =
@@ -144,4 +170,10 @@ export type WorkerToMainMessage =
       runId: number;
       durationMs: number;
       result: TraceResult;
+    }
+  | {
+      type: 'review_result';
+      runId: number;
+      durationMs: number;
+      result: AstReviewResult;
     };

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CURRICULUM_MODULES } from '../../content';
+import { CURRICULUM_META_MODULES } from '../../content/catalog';
 import {
   loadAllLessonProgress,
   PROGRESS_UPDATED_EVENT,
@@ -34,9 +34,9 @@ export function OutlineDrawer({
 
   const activeModuleId = useMemo(() => {
     return (
-      CURRICULUM_MODULES.find((mod) =>
+      CURRICULUM_META_MODULES.find((mod) =>
         mod.lessons.some((l) => l.id === activeLessonId),
-      )?.id ?? CURRICULUM_MODULES[0]?.id ?? ''
+      )?.id ?? CURRICULUM_META_MODULES[0]?.id ?? ''
     );
   }, [activeLessonId]);
 
@@ -107,7 +107,7 @@ export function OutlineDrawer({
         </div>
 
         <div className="flex-1 space-y-1.5 overflow-y-auto p-2.5">
-          {CURRICULUM_MODULES.map((mod) => {
+          {CURRICULUM_META_MODULES.map((mod) => {
             const matchingLessons = normalizedQuery
               ? mod.lessons.filter((lesson) => {
                   const haystack = normalizeVietnamese(
@@ -142,13 +142,18 @@ export function OutlineDrawer({
                   type="button"
                   data-testid={`module-tab-${mod.id}`}
                   onClick={() => {
-                    setExpandedModules((prev) => ({
-                      ...prev,
-                      [mod.id]: !prev[mod.id],
-                    }));
                     const firstInMod = mod.lessons[0];
                     if (firstInMod && !isModuleActive) {
+                      setExpandedModules((prev) => ({
+                        ...prev,
+                        [mod.id]: true,
+                      }));
                       onSelectLesson(firstInMod.id);
+                    } else {
+                      setExpandedModules((prev) => ({
+                        ...prev,
+                        [mod.id]: !prev[mod.id],
+                      }));
                     }
                   }}
                   className={`flex w-full flex-col gap-1.5 px-3 py-2 text-left transition hover:bg-[var(--bg-hover)] ${

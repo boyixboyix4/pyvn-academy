@@ -8,6 +8,7 @@ import {
   STDIN_CTRL_READY,
   STDIN_DATA_BYTES,
   STOP_FORCE_TERMINATE_MS,
+  type AstReviewResult,
   type GradeResult,
   type MainToWorkerMessage,
   type OutputEntry,
@@ -31,6 +32,7 @@ export interface PythonRunnerState {
   isRunning: boolean;
   isGrading: boolean;
   isTracing: boolean;
+  isReviewing: boolean;
   waitingForInput: boolean;
   isCrossOriginIsolated: boolean;
   outputs: OutputEntry[];
@@ -38,6 +40,7 @@ export interface PythonRunnerState {
   lastViError: ViErrorInfo | null;
   gradeResult: GradeResult | null;
   traceResult: TraceResult | null;
+  reviewResult: AstReviewResult | null;
   runCode: (
     code: string,
     preloadedStdinOrOptions?: string[] | RunCodeOptions,
@@ -52,6 +55,7 @@ export interface PythonRunnerState {
     stdinLines?: string[],
     maxSteps?: number,
   ) => void;
+  reviewCode: (userCode: string, solutionCode: string) => void;
   submitStdin: (line: string) => void;
   stopExecution: () => void;
   clearOutput: () => void;
@@ -80,18 +84,21 @@ export function usePythonRunner(): PythonRunnerState {
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [isGrading, setIsGrading] = useState<boolean>(false);
   const [isTracing, setIsTracing] = useState<boolean>(false);
+  const [isReviewing, setIsReviewing] = useState<boolean>(false);
   const [waitingForInput, setWaitingForInput] = useState<boolean>(false);
   const [outputs, setOutputs] = useState<OutputEntry[]>([]);
   const [lastDurationMs, setLastDurationMs] = useState<number | null>(null);
   const [lastViError, setLastViError] = useState<ViErrorInfo | null>(null);
   const [gradeResult, setGradeResult] = useState<GradeResult | null>(null);
   const [traceResult, setTraceResult] = useState<TraceResult | null>(null);
+  const [reviewResult, setReviewResult] = useState<AstReviewResult | null>(null);
 
   const workerRef = useRef<Worker | null>(null);
   const interruptViewRef = useRef<Uint8Array | null>(null);
   const stdinControlViewRef = useRef<Int32Array | null>(null);
   const stdinDataViewRef = useRef<Uint8Array | null>(null);
   const runIdRef = useRef<number>(0);
+  const reviewIdRef = useRef<number>(0);
   const stopTimeoutRef = useRef<number | null>(null);
 
   const clearStopWatchdog = useCallback(() => {
@@ -213,6 +220,13 @@ export function usePythonRunner(): PythonRunnerState {
         setLastDurationMs(msg.durationMs);
         setTraceResult(msg.result);
         setLastViError(msg.result.error ?? null);
+        return;
+      }
+
+      if (msg.type === 'review_result') {
+        if (msg.runId !== reviewIdRef.current) return;
+        setIsReviewing(false);
+        setReviewResult(msg.result);
       }
     };
 
@@ -354,6 +368,25 @@ export function usePythonRunner(): PythonRunnerState {
     [busy, status],
   );
 
+  const reviewCode = useCallback(
+    (userCode: string, solutionCode: string) => {
+      if (!workerRef.current || status !== 'ready') {
+        return;
+      }
+      const nextReviewId = reviewIdRef.current + 1;
+      reviewIdRef.current = nextReviewId;
+      setIsReviewing(true);
+      const reviewMessage: MainToWorkerMessage = {
+        type: 'review',
+        runId: nextReviewId,
+        userCode,
+        solutionCode,
+      };
+      workerRef.current.postMessage(reviewMessage);
+    },
+    [status],
+  );
+
   const submitStdin = useCallback(
     (line: string) => {
       const ctrl = stdinControlViewRef.current;
@@ -411,6 +444,7 @@ export function usePythonRunner(): PythonRunnerState {
   const clearResults = useCallback(() => {
     setGradeResult(null);
     setTraceResult(null);
+    setReviewResult(null);
     setLastViError(null);
   }, []);
 
@@ -421,6 +455,7 @@ export function usePythonRunner(): PythonRunnerState {
     isRunning,
     isGrading,
     isTracing,
+    isReviewing,
     waitingForInput,
     isCrossOriginIsolated,
     outputs,
@@ -428,9 +463,11 @@ export function usePythonRunner(): PythonRunnerState {
     lastViError,
     gradeResult,
     traceResult,
+    reviewResult,
     runCode,
     gradeCode,
     traceCode,
+    reviewCode,
     submitStdin,
     stopExecution,
     clearOutput,

@@ -101,7 +101,9 @@ export function useTheme() {
       setTheme(next);
       applyThemeToDom(next);
       window.setTimeout(() => {
-        document.documentElement.classList.remove('theme-transitioning');
+        if (typeof document !== 'undefined') {
+          document.documentElement.classList.remove('theme-transitioning');
+        }
       }, 260);
     },
     [theme],
