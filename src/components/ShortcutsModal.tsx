@@ -39,9 +39,6 @@ export function ShortcutsModal({
   useEffect(() => {
     if (!isOpen) return;
     setQuery('');
-    const timer = window.setTimeout(() => {
-      inputRef.current?.focus({ preventScroll: true });
-    }, 50);
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -51,7 +48,6 @@ export function ShortcutsModal({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      window.clearTimeout(timer);
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [isOpen, onClose]);

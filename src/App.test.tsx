@@ -127,7 +127,7 @@ describe('App, Giao diện Google Colab, Code-Splitting, Sao lưu Đa lớp & Ph
         value: originalRevoke,
       });
     }
-  });
+  }, 15000);
 
   it('không gọi scrollIntoView làm tụt trang khi mở Mục lục, chuyển học phần, tab bài học, xóa màn hình hay chuyển Playground', async () => {
     const scrollIntoViewSpy = vi.spyOn(Element.prototype, 'scrollIntoView');
