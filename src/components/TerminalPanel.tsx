@@ -35,7 +35,6 @@ export function TerminalPanel({
   const outputContainerRef = useRef<HTMLDivElement | null>(null);
   const stdinInputRef = useRef<HTMLInputElement | null>(null);
   const isMac = useMemo(() => isMacPlatform(), []);
-  const clearShortcut = getShortcutLabel('clearTerminal', isMac);
   const runShortcut = getShortcutLabel('run', isMac);
 
   useEffect(() => {
@@ -91,7 +90,7 @@ export function TerminalPanel({
           )}
           <button
             type="button"
-            title={`Xóa màn hình Terminal (${clearShortcut})`}
+            title="Xóa màn hình Terminal"
             onClick={onClear}
             className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
           >

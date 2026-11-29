@@ -96,11 +96,6 @@ export function TopBar({
 
   const paletteShortcut = getShortcutLabel('commandPalette', isMac);
   const themeShortcut = getShortcutLabel('toggleTheme', isMac);
-  const outlineShortcut = getShortcutLabel('toggleOutline', isMac);
-  const prevShortcut = getShortcutLabel('prevLesson', isMac);
-  const nextShortcut = getShortcutLabel('nextLesson', isMac);
-  const guideShortcut = getShortcutLabel('openGuide', isMac);
-  const backupShortcut = getShortcutLabel('openBackupModal', isMac);
 
   const backupBadgeText = backup.localFileState === 'needs-permission'
     ? 'Cấp quyền'
@@ -205,7 +200,7 @@ export function TopBar({
             title={
               navigationLocked
                 ? `Đang khóa chuyển bài (còn ${navigationLockLabel})`
-                : `Trung tâm Hướng dẫn & Phím tắt (${guideShortcut})`
+                : 'Trung tâm Hướng dẫn & Phím tắt'
             }
             onClick={() => onSelectView('guide')}
             className={`whitespace-nowrap rounded-md px-1.5 py-1 font-medium transition sm:px-2.5 ${
@@ -229,7 +224,7 @@ export function TopBar({
             type="button"
             data-testid="topbar-breadcrumb-btn"
             onClick={onOpenOutline}
-            title={`Mở mục lục 76 bài học (${outlineShortcut})`}
+            title="Mở mục lục 76 bài học"
             className="flex min-w-0 max-w-md items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs transition hover:border-[var(--border-strong)]"
           >
             <span className="shrink-0 font-mono font-semibold text-[var(--accent-colab)]">
@@ -253,7 +248,7 @@ export function TopBar({
               title={
                 navigationLocked
                   ? `Đang khóa chuyển bài (còn ${navigationLockLabel})`
-                  : `Bài trước (${prevShortcut})`
+                  : 'Bài trước'
               }
               disabled={!hasPrev}
               onClick={onPrevLesson}
@@ -273,7 +268,7 @@ export function TopBar({
               title={
                 navigationLocked
                   ? `Đang khóa chuyển bài (còn ${navigationLockLabel})`
-                  : `Bài tiếp theo (${nextShortcut})`
+                  : 'Bài tiếp theo'
               }
               disabled={!hasNext}
               onClick={onNextLesson}
@@ -396,7 +391,7 @@ export function TopBar({
           type="button"
           data-testid="topbar-backup-btn"
           onClick={onOpenBackupModal}
-          title={`Sao lưu & Đồng bộ đa lớp (${backupShortcut})`}
+          title="Sao lưu & Đồng bộ đa lớp"
           aria-label="Mở Sao lưu và Đồng bộ"
           className="flex items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
         >

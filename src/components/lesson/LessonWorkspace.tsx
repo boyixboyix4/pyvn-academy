@@ -137,13 +137,7 @@ export function LessonWorkspace({
   const isMac = useMemo(() => isMacPlatform(), []);
   const runShortcut = getShortcutLabel('run', isMac);
   const gradeShortcut = getShortcutLabel('grade', isMac);
-  const traceShortcut = getShortcutLabel('trace', isMac);
-  const stopShortcut = getShortcutLabel('stop', isMac);
   const layoutShortcut = getShortcutLabel('toggleLayout', isMac);
-  const tier1Shortcut = getShortcutLabel('tierConcept', isMac);
-  const tier2Shortcut = getShortcutLabel('tierParsons', isMac);
-  const tier3Shortcut = getShortcutLabel('tierChallenge', isMac);
-  const resetShortcut = getShortcutLabel('resetFiles', isMac);
 
   const runner = usePythonRunner();
 
@@ -260,96 +254,52 @@ export function LessonWorkspace({
     runner,
   ]);
 
-  // Handle global shortcut actions dispatched from App.tsx or GuideHub
+  // Handle click-to-run / core shortcut actions dispatched from App.tsx, GuideHub or ShortcutsModal
   useEffect(() => {
     if (!shortcutAction || shortcutAction.nonce === lastHandledNonceRef.current) {
       return;
     }
+
+    const requiresReadyWorker =
+      shortcutAction.type === 'run' ||
+      shortcutAction.type === 'grade' ||
+      shortcutAction.type === 'openVariables';
+
+    // If freshly mounted from GuideHub/Dashboard while Pyodide Worker is initializing, wait for 'ready'
+    if (requiresReadyWorker && (runner.status !== 'ready' || isBusy)) {
+      return;
+    }
+
     lastHandledNonceRef.current = shortcutAction.nonce;
 
     switch (shortcutAction.type) {
       case 'run': {
-        if (runner.status === 'ready' && !isBusy) {
-          setTerminalCollapsed(false);
-          setActiveOutputTab('terminal');
-          const preloadedLines = preloadedStdinText
-            .split(/\r?\n/)
-            .filter((line) => line.length > 0);
-          runner.runCode(mainPyCode, {
-            preloadedStdinLines: preloadedLines,
-            files: progress.savedFiles,
-            vfsMode,
-          });
-        }
+        setTerminalCollapsed(false);
+        setActiveOutputTab('terminal');
+        const preloadedLines = preloadedStdinText
+          .split(/\r?\n/)
+          .filter((line) => line.length > 0);
+        runner.runCode(mainPyCode, {
+          preloadedStdinLines: preloadedLines,
+          files: progress.savedFiles,
+          vfsMode,
+        });
         break;
       }
       case 'grade': {
         setActiveTier('challenge');
         onSuggestLayoutForTier('challenge');
-        if (runner.status === 'ready' && !isBusy) {
-          runner.gradeCode(
-            mainPyCode,
-            lesson.codingChallenge,
-            progress.savedFiles,
-          );
-        }
-        break;
-      }
-      case 'trace': {
-        setActiveOutputTab('visualizer');
-        if (runner.status === 'ready' && !isBusy) {
-          const firstStdin =
-            lesson.codingChallenge.testCases[0]?.stdinLines ?? [];
-          runner.traceCode(mainPyCode, firstStdin);
-        }
-        break;
-      }
-      case 'stop': {
-        if (isBusy) {
-          runner.stopExecution();
-        }
-        break;
-      }
-      case 'clearTerminal': {
-        runner.clearOutput();
-        break;
-      }
-      case 'resetFiles': {
-        setProgress((prev) => ({
-          ...prev,
-          savedFiles: { ...lesson.codingChallenge.starterFiles },
-        }));
-        setActiveFile('main.py');
-        runner.clearResults();
-        setResetToast('Đã khôi phục toàn bộ tệp về mã khung ban đầu.');
-        setTimeout(() => setResetToast(null), 2500);
-        break;
-      }
-      case 'tierConcept': {
-        setActiveTier('concept');
-        onSuggestLayoutForTier('concept');
-        break;
-      }
-      case 'tierParsons': {
-        if (lesson.parsonsTask) {
-          setActiveTier('parsons');
-          onSuggestLayoutForTier('parsons');
-        }
-        break;
-      }
-      case 'tierChallenge': {
-        setActiveTier('challenge');
-        onSuggestLayoutForTier('challenge');
+        runner.gradeCode(
+          mainPyCode,
+          lesson.codingChallenge,
+          progress.savedFiles,
+        );
         break;
       }
       case 'openVariables': {
         setTerminalCollapsed(false);
         setActiveOutputTab('visualizer');
-        if (
-          runner.traceResult === null &&
-          runner.status === 'ready' &&
-          !isBusy
-        ) {
+        if (runner.traceResult === null) {
           const firstStdin =
             lesson.codingChallenge.testCases[0]?.stdinLines ?? [];
           runner.traceCode(mainPyCode, firstStdin);
@@ -374,7 +324,6 @@ export function LessonWorkspace({
     diffUnlockedEarly,
     isBusy,
     lesson.codingChallenge,
-    lesson.parsonsTask,
     mainPyCode,
     onSuggestLayoutForTier,
     preloadedStdinText,
@@ -662,7 +611,7 @@ export function LessonWorkspace({
         role="tab"
         aria-selected={activeTier === 'concept'}
         data-testid="tab-concept"
-        title={`Tầng 1: Lý thuyết & Dự đoán (${tier1Shortcut})`}
+        title="Tầng 1: Lý thuyết & Dự đoán"
         onClick={() => handleSelectTier('concept')}
         className={`relative px-3 py-2.5 text-xs font-semibold transition ${
           activeTier === 'concept'
@@ -678,7 +627,7 @@ export function LessonWorkspace({
         role="tab"
         aria-selected={activeTier === 'parsons'}
         data-testid="tab-parsons"
-        title={`Tầng 2: Xếp khối Parsons (${tier2Shortcut})`}
+        title="Tầng 2: Xếp khối Parsons"
         disabled={!lesson.parsonsTask}
         onClick={() => handleSelectTier('parsons')}
         className={`relative px-3 py-2.5 text-xs font-semibold transition disabled:opacity-35 ${
@@ -695,7 +644,7 @@ export function LessonWorkspace({
         role="tab"
         aria-selected={activeTier === 'challenge'}
         data-testid="tab-challenge"
-        title={`Tầng 3: Thực hành chấm tự động (${tier3Shortcut})`}
+        title="Tầng 3: Thực hành chấm tự động"
         onClick={() => handleSelectTier('challenge')}
         className={`relative px-3 py-2.5 text-xs font-semibold transition ${
           activeTier === 'challenge'
@@ -865,7 +814,7 @@ export function LessonWorkspace({
             <button
               type="button"
               data-testid="trace-button"
-              title={`Chạy từng dòng & xem biến (${traceShortcut})`}
+              title="Chạy từng dòng & xem biến"
               disabled={runner.status !== 'ready' || isBusy}
               onClick={handleTrace}
               className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] disabled:opacity-40"
@@ -875,7 +824,7 @@ export function LessonWorkspace({
             <button
               type="button"
               data-testid="stop-button"
-              title={`Dừng chương trình đang chạy (${stopShortcut})`}
+              title="Dừng chương trình đang chạy"
               disabled={!isBusy}
               onClick={runner.stopExecution}
               className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition disabled:opacity-35 ${
@@ -1197,7 +1146,7 @@ export function LessonWorkspace({
             <div className="border-t border-[var(--border-subtle)] p-3">
               <button
                 type="button"
-                title={`Khôi phục mã gốc (${resetShortcut})`}
+                title="Khôi phục toàn bộ tệp về mã khung ban đầu"
                 onClick={handleResetFiles}
                 className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
               >

@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { getShortcutLabel, isMacPlatform } from '../../config/shortcuts';
+import { useEffect, useRef, useState } from 'react';
 import type { FocusTimerController } from '../../hooks/useFocusTimer';
 
 export interface FocusSessionTimerProps {
@@ -22,8 +21,6 @@ export function FocusSessionTimer({
   const [customWork, setCustomWork] = useState(String(timer.workMinutes));
   const [customBreak, setCustomBreak] = useState(String(timer.breakMinutes));
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const isMac = useMemo(() => isMacPlatform(), []);
-  const focusTimerShortcut = getShortcutLabel('toggleFocusTimer', isMac);
 
   useEffect(() => {
     setCustomWork(String(timer.workMinutes));
@@ -51,7 +48,7 @@ export function FocusSessionTimer({
           type="button"
           data-testid="focus-timer-toggle-btn"
           onClick={timer.toggleRunning}
-          title={`${timer.isRunning ? 'Tạm dừng' : 'Bắt đầu'} Nhịp Học Sâu (${focusTimerShortcut})`}
+          title={`${timer.isRunning ? 'Tạm dừng' : 'Bắt đầu'} Nhịp Học Sâu`}
           aria-label={timer.isRunning ? 'Tạm dừng đồng hồ học sâu' : 'Bắt đầu đồng hồ học sâu'}
           className={`flex items-center gap-1 px-2 py-1 font-mono font-semibold transition hover:bg-[var(--bg-hover)] ${
             timer.isRunning
@@ -73,7 +70,7 @@ export function FocusSessionTimer({
           type="button"
           data-testid="focus-timer-pill"
           aria-label="Cài đặt Nhịp Học Sâu"
-          title={`Tùy chỉnh nhịp học sâu 50/10, 25/5 (${focusTimerShortcut})`}
+          title="Tùy chỉnh nhịp học sâu 50/10, 25/5"
           onClick={() => setPopoverOpen((prev) => !prev)}
           className="border-l border-[var(--border-subtle)] px-1.5 py-1 text-[10px] text-[var(--text-muted)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
         >
@@ -94,7 +91,7 @@ export function FocusSessionTimer({
                 Nhịp Học Sâu ({timer.phase === 'focus' ? 'Tập trung' : 'Nghỉ ngơi'})
               </p>
               <p className="text-[11px] text-[var(--text-secondary)]">
-                Phím tắt: <kbd className="font-mono">{focusTimerShortcut}</kbd>
+                Tùy chỉnh thời lượng học và nghỉ
               </p>
             </div>
             <button

@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { getShortcutLabel, isMacPlatform } from '../../config/shortcuts';
+import { useEffect, useRef, useState } from 'react';
 import {
   formatDurationCompact,
   loadLessonTimeStats,
@@ -59,9 +58,6 @@ export function ExerciseTimebox({
   const [lessonStats, setLessonStats] = useState<LessonTimeStats | null>(() =>
     loadLessonTimeStats(lessonId),
   );
-
-  const isMac = useMemo(() => isMacPlatform(), []);
-  const toggleShortcut = getShortcutLabel('toggleExerciseTimer', isMac);
 
   const lastToggleNonceRef = useRef(toggleSignal);
   const lastTypeNonceRef = useRef(firstTypeSignal);
@@ -259,7 +255,7 @@ export function ExerciseTimebox({
       <button
         type="button"
         data-testid="exercise-timer-toggle-btn"
-        title={`${isRunning ? 'Tạm dừng' : 'Bắt đầu'} hẹn giờ bài tập (${toggleShortcut})`}
+        title={`${isRunning ? 'Tạm dừng' : 'Bắt đầu'} hẹn giờ bài tập`}
         onClick={() => setIsRunning((prev) => !prev)}
         className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
           isRunning

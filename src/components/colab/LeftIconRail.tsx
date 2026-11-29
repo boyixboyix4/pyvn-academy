@@ -26,11 +26,6 @@ export function LeftIconRail({
   isLessonView,
 }: LeftIconRailProps) {
   const isMac = useMemo(() => isMacPlatform(), []);
-  const outlineShortcut = getShortcutLabel('toggleOutline', isMac);
-  const filesShortcut = getShortcutLabel('toggleFiles', isMac);
-  const variablesShortcut = getShortcutLabel('openVariables', isMac);
-  const scratchpadShortcut = getShortcutLabel('toggleScratchpad', isMac);
-  const notesShortcut = getShortcutLabel('toggleNotes', isMac);
   const shortcutsShortcut = getShortcutLabel('toggleShortcutsModal', isMac);
   const focusShortcut = getShortcutLabel('toggleFocus', isMac);
 
@@ -51,7 +46,7 @@ export function LeftIconRail({
             type="button"
             data-testid="rail-outline-btn"
             onClick={() => onToggleDrawer('outline')}
-            title={`Mục lục 11 học phần (${outlineShortcut})`}
+            title="Mục lục 11 học phần"
             aria-label="Mục lục bài học"
             className={`${itemBase} ${activeDrawer === 'outline' ? activeClass : ''}`}
           >
@@ -78,7 +73,7 @@ export function LeftIconRail({
             data-testid="rail-files-btn"
             disabled={!isLessonView}
             onClick={() => onToggleDrawer('files')}
-            title={`Quản lý tệp ảo MEMFS / IDBFS (${filesShortcut})`}
+            title="Quản lý tệp ảo MEMFS / IDBFS"
             aria-label="Tệp ảo bài học"
             className={`${itemBase} ${activeDrawer === 'files' ? activeClass : ''}`}
           >
@@ -105,7 +100,7 @@ export function LeftIconRail({
             data-testid="rail-variables-btn"
             disabled={!isLessonView}
             onClick={onOpenVariables}
-            title={`Trình theo dõi biến & từng bước (${variablesShortcut})`}
+            title="Trình theo dõi biến & từng bước"
             aria-label="Xem biến thực thi"
             className={itemBase}
           >
@@ -118,7 +113,7 @@ export function LeftIconRail({
             type="button"
             data-testid="rail-scratchpad-btn"
             onClick={() => onToggleDrawer('scratchpad')}
-            title={`Nháp code nhanh Scratchpad (${scratchpadShortcut})`}
+            title="Nháp code nhanh Scratchpad"
             aria-label="Mở ngăn nháp code"
             className={`${itemBase} ${activeDrawer === 'scratchpad' ? activeClass : ''}`}
           >
@@ -145,7 +140,7 @@ export function LeftIconRail({
             type="button"
             data-testid="rail-notes-btn"
             onClick={() => onToggleDrawer('notes')}
-            title={`Sổ ghi chú bài học (${notesShortcut})`}
+            title="Sổ ghi chú bài học"
             aria-label="Sổ ghi chú bài học"
             className={`${itemBase} ${activeDrawer === 'notes' ? activeClass : ''}`}
           >

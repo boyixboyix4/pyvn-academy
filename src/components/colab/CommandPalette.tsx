@@ -93,7 +93,6 @@ export function CommandPalette({
         group: 'Lệnh nhanh',
         label: 'Mở Sao lưu & Đồng bộ (.json / Tệp cố định / GitHub Gist)',
         subtitle: 'Xuất/nhập sao lưu, tự lưu trên máy và đồng bộ đa thiết bị',
-        shortcut: getShortcutLabel('openBackupModal', isMac),
         run: () => {
           onClose();
           onOpenBackupModal();
@@ -102,9 +101,8 @@ export function CommandPalette({
       {
         id: 'cmd-guide',
         group: 'Lệnh nhanh',
-        label: 'Mở trang Hướng dẫn & Phím tắt toàn tập',
-        subtitle: 'Xem giải phẫu giao diện, 100% phím tắt và cẩm nang tính năng',
-        shortcut: getShortcutLabel('openGuide', isMac),
+        label: 'Mở trang Hướng dẫn & Phím tắt Click-to-Run',
+        subtitle: 'Xem giải phẫu giao diện, 7 phím tắt cốt lõi và kích hoạt lệnh trực tiếp',
         run: () => {
           onSelectView('guide');
           onClose();
@@ -167,7 +165,6 @@ export function CommandPalette({
         group: 'Lệnh nhanh',
         label: 'Mở Mục lục 11 học phần (M1..M11)',
         subtitle: 'Duyệt và lọc toàn bộ 76 bài học & dự án',
-        shortcut: getShortcutLabel('toggleOutline', isMac),
         run: () => {
           onClose();
           onOpenOutline();
@@ -178,7 +175,6 @@ export function CommandPalette({
         group: 'Lệnh nhanh',
         label: 'Mở Nháp code nhanh (Scratchpad)',
         subtitle: 'Chạy thử Python tự do bên cạnh mà không sửa main.py',
-        shortcut: getShortcutLabel('toggleScratchpad', isMac),
         run: () => {
           onClose();
           onOpenScratchpad();
@@ -189,7 +185,6 @@ export function CommandPalette({
         group: 'Lệnh nhanh',
         label: 'Mở Sổ ghi chú bài học hiện tại',
         subtitle: 'Ghi chú Markdown, thẻ #bay-hay-gap / #pythonic và tự kiểm tra',
-        shortcut: getShortcutLabel('toggleNotes', isMac),
         run: () => {
           onClose();
           onOpenNotes();
@@ -210,7 +205,6 @@ export function CommandPalette({
         group: 'Lệnh nhanh',
         label: 'Mở So sánh lời giải (Code Diff & AST Review)',
         subtitle: 'Đối chiếu song song với lời giải mẫu và đo SLOC / Nesting Depth',
-        shortcut: getShortcutLabel('openCodeDiff', isMac),
         run: () => {
           onClose();
           onOpenCodeDiff();
@@ -221,7 +215,6 @@ export function CommandPalette({
         group: 'Lệnh nhanh',
         label: 'Bắt đầu / Tạm dừng Nhịp Học Sâu (50/10)',
         subtitle: 'Bộ đếm chu kỳ học sâu trên Top Bar & Focus Mode',
-        shortcut: getShortcutLabel('toggleFocusTimer', isMac),
         run: () => {
           onClose();
           onToggleFocusTimer();

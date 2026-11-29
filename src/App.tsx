@@ -15,8 +15,8 @@ import type { NavigationLockState } from './components/timers/ExerciseTimebox';
 import { FocusSessionTimer } from './components/timers/FocusSessionTimer';
 import {
   matchGlobalShortcut,
+  type AppActionId,
   type LessonShortcutAction,
-  type ShortcutActionId,
 } from './config/shortcuts';
 import {
   ALL_LESSON_METAS,
@@ -212,8 +212,8 @@ export function App() {
     }));
   }, []);
 
-  const dispatchShortcutAction = useCallback(
-    (actionId: ShortcutActionId) => {
+  const executeAppAction = useCallback(
+    (actionId: AppActionId, origin?: { x: number; y: number }) => {
       switch (actionId) {
         case 'commandPalette':
           setShortcutsModalOpen(false);
@@ -231,12 +231,14 @@ export function App() {
           setBackupModalOpen((prev) => !prev);
           break;
         case 'toggleTheme':
-          toggleTheme();
+          toggleTheme(origin);
           break;
         case 'toggleLayout':
+          setView('lesson');
           toggleLayoutMode();
           break;
         case 'toggleFocus':
+          setView('lesson');
           toggleFocusMode();
           break;
         case 'toggleOutline':
@@ -255,46 +257,27 @@ export function App() {
         case 'toggleFocusTimer':
           focusTimer.toggleRunning();
           break;
-        case 'openGuide':
-          setShortcutsModalOpen(false);
-          setCommandPaletteOpen(false);
-          setBackupModalOpen(false);
-          handleSelectView('guide');
+        case 'openLesson':
+          setView('lesson');
           break;
-        case 'prevLesson':
-          if (prevLessonMeta) {
-            handleSelectLesson(prevLessonMeta.id);
-          }
+        case 'openDashboard':
+          handleSelectView('dashboard', 'overview');
           break;
-        case 'nextLesson':
-          if (nextLessonMeta) {
-            handleSelectLesson(nextLessonMeta.id);
-          }
+        case 'openPlayground':
+          handleSelectView('playground');
           break;
         case 'run':
         case 'grade':
-        case 'trace':
-        case 'stop':
-        case 'clearTerminal':
-        case 'resetFiles':
-        case 'tierConcept':
-        case 'tierParsons':
-        case 'tierChallenge':
         case 'openVariables':
         case 'openCodeDiff':
         case 'toggleExerciseTimer':
           triggerLessonAction(actionId);
           break;
-        case 'editorBuiltIn':
-          break;
       }
     },
     [
       focusTimer,
-      handleSelectLesson,
       handleSelectView,
-      nextLessonMeta,
-      prevLessonMeta,
       toggleDrawer,
       toggleFocusMode,
       toggleLayoutMode,
@@ -322,7 +305,7 @@ export function App() {
       const action = matchGlobalShortcut(event);
       if (!action) return;
       event.preventDefault();
-      dispatchShortcutAction(action);
+      executeAppAction(action);
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -331,7 +314,7 @@ export function App() {
     activeDrawer,
     backupModalOpen,
     commandPaletteOpen,
-    dispatchShortcutAction,
+    executeAppAction,
     focusMode,
     shortcutsModalOpen,
     toggleFocusMode,
@@ -503,10 +486,10 @@ export function App() {
             </div>
           ) : (
             <GuideHub
-              onRunAction={dispatchShortcutAction}
+              onExecuteAction={executeAppAction}
               onOpenLesson={() => setView('lesson')}
-              onOpenDashboard={() => setView('dashboard')}
-              onOpenPlayground={() => setView('playground')}
+              onOpenDashboard={() => handleSelectView('dashboard', 'overview')}
+              onOpenPlayground={() => handleSelectView('playground')}
             />
           )}
         </main>
@@ -536,6 +519,7 @@ export function App() {
       <ShortcutsModal
         isOpen={shortcutsModalOpen}
         onClose={() => setShortcutsModalOpen(false)}
+        onExecuteAction={executeAppAction}
         onOpenFullGuide={() => handleSelectView('guide')}
       />
 

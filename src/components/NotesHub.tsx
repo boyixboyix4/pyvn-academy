@@ -193,7 +193,7 @@ export function NotesHub({ onOpenLesson }: NotesHubProps) {
           Chưa có ghi chú phù hợp. Bạn có thể bấm nút{' '}
           <strong className="text-[var(--accent-colab)]">Lưu lỗi vào sổ</strong>{' '}
           trên thẻ lỗi, <strong className="text-[var(--accent-colab)]">Lưu mẹo vào sổ</strong>{' '}
-          trong Code Diff, hoặc mở <kbd className="rounded border border-[var(--border-subtle)] px-1 font-mono">Alt+N</kbd> trong bài học.
+          trong Code Diff, hoặc mở biểu tượng Sổ ghi chú bên thanh trái trong bài học.
         </div>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">

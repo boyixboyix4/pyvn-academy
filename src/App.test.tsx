@@ -183,11 +183,11 @@ describe('App, Giao diện Google Colab, Code-Splitting, Sao lưu Đa lớp & Ph
     expect(await screen.findByText('m02-l01-if-elif-else')).toBeInTheDocument();
   });
 
-  it('hiển thị trang Hướng dẫn, Popup phím tắt, Modal Sao lưu & Đồng bộ (Alt+B) và tổ hợp phím tắt toàn cục', async () => {
+  it('hiển thị trang Hướng dẫn Click-to-Run, Popup 7 phím cốt lõi, Sao lưu Đa lớp và chặn phím thừa', async () => {
     render(<App />);
     await screen.findByTestId('lesson-workspace');
 
-    // 1. Mở tab Hướng dẫn và lọc theo từ khóa
+    // 1. Mở tab Hướng dẫn và lọc theo từ khóa + kiểm tra Click-to-Run đổi bố cục
     fireEvent.click(screen.getByTestId('nav-guide-btn'));
     expect(screen.getByTestId('guide-hub')).toBeInTheDocument();
 
@@ -195,13 +195,21 @@ describe('App, Giao diện Google Colab, Code-Splitting, Sao lưu Đa lớp & Ph
     fireEvent.keyDown(guideSearch, { key: '?' });
     expect(screen.queryByTestId('shortcuts-modal')).not.toBeInTheDocument();
 
-    fireEvent.change(guideSearch, { target: { value: 'IDBFS' } });
+    fireEvent.change(guideSearch, { target: { value: 'Scratchpad' } });
     expect(
-      screen.getByText('Phân biệt MEMFS (tạm) và IDBFS (bền vững)'),
+      screen.getByTestId('guide-anatomy-rail-scratchpad'),
     ).toBeInTheDocument();
 
-    // 2. Mở & đóng BackupSyncModal bằng Alt+Shift+B và kiểm tra 3 tab
-    fireEvent.keyDown(window, { key: 'B', altKey: true, shiftKey: true });
+    fireEvent.change(guideSearch, { target: { value: '' } });
+    expect(
+      screen.getByTestId('guide-shortcut-run-toggleLayout'),
+    ).toBeInTheDocument();
+    // Bấm Click-to-Run chuyển Notebook <-> Split IDE ngay từ trang Hướng dẫn -> tự về Học bài & đổi bố cục
+    fireEvent.click(screen.getByTestId('guide-shortcut-run-toggleLayout'));
+    expect(await screen.findByTestId('workspace-split-mode')).toBeInTheDocument();
+
+    // 2. Mở & đóng BackupSyncModal bằng nút TopBar và kiểm tra 3 tab
+    fireEvent.click(screen.getByTestId('topbar-backup-btn'));
     expect(screen.getByTestId('backup-sync-modal')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('backup-tab-local'));
     expect(screen.getByTestId('backup-milestone-toggle')).toBeInTheDocument();
@@ -210,21 +218,31 @@ describe('App, Giao diện Google Colab, Code-Splitting, Sao lưu Đa lớp & Ph
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('backup-sync-modal')).not.toBeInTheDocument();
 
-    // 3. Bấm icon '?' -> mở ShortcutsModal -> đóng bằng Esc
-    fireEvent.click(screen.getByTestId('rail-shortcuts-btn'));
+    // 3. Mở Popup phím tắt bằng Alt+/ -> xác nhận đúng 7 phím & Click-to-Run Đổi Sáng/Tối
+    fireEvent.keyDown(window, { key: '/', altKey: true });
     expect(screen.getByTestId('shortcuts-modal')).toBeInTheDocument();
-    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByTestId('shortcut-run-toggleTheme')).toBeInTheDocument();
+    expect(screen.getByTestId('shortcut-run-toggleFocus')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('shortcut-run-toggleTheme'));
     expect(screen.queryByTestId('shortcuts-modal')).not.toBeInTheDocument();
+    expect(document.documentElement.dataset.theme).toBe('light');
 
-    // 4. Kiểm tra Sổ ghi chú (Alt+N), Bộ đôi đồng hồ, thanh kéo dọc và hộp thoại xác nhận Làm lại từ đầu
+    // Mở lại bằng ? và Click-to-Run Focus Mode -> thoát bằng Esc
+    fireEvent.keyDown(window, { key: '?' });
+    expect(screen.getByTestId('shortcuts-modal')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('shortcut-run-toggleFocus'));
+    expect(screen.getByTestId('exit-focus-btn')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByTestId('exit-focus-btn')).not.toBeInTheDocument();
+
+    // 4. Kiểm tra Sổ ghi chú, Bộ đôi đồng hồ, thanh kéo dọc và hộp thoại xác nhận Làm lại từ đầu
     expect(screen.getByTestId('focus-timer-pill')).toBeInTheDocument();
-    fireEvent.keyDown(window, { key: 'n', altKey: true });
+    fireEvent.click(screen.getByTestId('rail-notes-btn'));
     expect(await screen.findByTestId('lesson-notes-drawer')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('notes-insert-template-btn'));
     fireEvent.click(screen.getByTestId('notes-tag-pythonic'));
     fireEvent.click(screen.getByRole('button', { name: 'Đóng sổ ghi chú' }));
 
-    // Kiểm tra tab Sổ tay cá nhân trên ProgressDashboard
     fireEvent.click(screen.getByTestId('nav-dashboard-btn'));
     expect(screen.getByTestId('dashboard-time-stats-card')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('dashboard-tab-notes'));
@@ -239,25 +257,21 @@ describe('App, Giao diện Google Colab, Code-Splitting, Sao lưu Đa lớp & Ph
       screen.queryByTestId('reset-progress-confirm-modal'),
     ).not.toBeInTheDocument();
 
-    // 5. Test các phím tắt toàn cục: Alt+1/2/3, Alt+T, Alt+\, Alt+→
+    // 5. Xác minh các phím thừa ĐÃ XÓA (Alt+1/2/3, Alt+O, Alt+R, Alt+←/→, Alt+N) KHÔNG còn kích hoạt
     fireEvent.keyDown(window, { key: '2', altKey: true });
-    expect(await screen.findByTestId('parsons-panel')).toBeInTheDocument();
+    expect(screen.queryByTestId('parsons-panel')).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'o', altKey: true });
+    expect(screen.queryByTestId('outline-drawer')).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'n', altKey: true });
+    expect(screen.queryByTestId('lesson-notes-drawer')).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'ArrowRight', altKey: true });
+    expect(screen.getByText('m01-l01-intro-print')).toBeInTheDocument();
 
-    fireEvent.keyDown(window, { key: '3', altKey: true });
-    expect(screen.getByTestId('hint-accordion')).toBeInTheDocument();
-    expect(screen.getByTestId('workspace-split-mode')).toBeInTheDocument();
-
-    fireEvent.keyDown(window, { key: '1', altKey: true });
-    expect(screen.getByTestId('predict-quiz')).toBeInTheDocument();
-
-    fireEvent.keyDown(window, { key: 't', altKey: true });
-    expect(document.documentElement.dataset.theme).toBe('light');
-
+    // 6. Các phím cốt lõi còn lại: Alt+\ đổi lại Notebook, Alt+T đổi Dark
     fireEvent.keyDown(window, { key: '\\', altKey: true });
     expect(screen.getByTestId('workspace-notebook-mode')).toBeInTheDocument();
-
-    fireEvent.keyDown(window, { key: 'ArrowRight', altKey: true });
-    expect(await screen.findByText('m01-l02-variables-types')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 't', altKey: true });
+    expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
   it('hiển thị VisualChallengeCanvas không rò rỉ Markdown thô và khóa chuyển bài Kỷ luật khi bật hẹn giờ', async () => {
