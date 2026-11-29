@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import type { LessonSpec } from '../../types/lesson';
+import { RichMarkdown, RichTextInline } from '../common/RichMarkdown';
 
 export interface ConceptAndQuizPanelProps {
   lesson: LessonSpec;
@@ -7,99 +8,6 @@ export interface ConceptAndQuizPanelProps {
   onPredictPassed: () => void;
   onTryExampleCode?: (code: string) => void;
   onNextTier: () => void;
-}
-
-interface MarkdownBlock {
-  type: 'heading' | 'list' | 'code' | 'paragraph';
-  content: string;
-  items?: string[];
-}
-
-function parseSimpleMarkdown(markdown: string): MarkdownBlock[] {
-  const blocks: MarkdownBlock[] = [];
-  const lines = markdown.split(/\r?\n/);
-  let i = 0;
-
-  while (i < lines.length) {
-    const raw = lines[i] ?? '';
-    const trimmed = raw.trim();
-
-    if (!trimmed) {
-      i += 1;
-      continue;
-    }
-
-    if (trimmed.startsWith('```')) {
-      const codeLines: string[] = [];
-      i += 1;
-      while (i < lines.length && !(lines[i] ?? '').trim().startsWith('```')) {
-        codeLines.push(lines[i] ?? '');
-        i += 1;
-      }
-      i += 1;
-      blocks.push({ type: 'code', content: codeLines.join('\n') });
-      continue;
-    }
-
-    if (trimmed.startsWith('### ') || trimmed.startsWith('## ')) {
-      blocks.push({
-        type: 'heading',
-        content: trimmed.replace(/^#{2,3}\s+/, ''),
-      });
-      i += 1;
-      continue;
-    }
-
-    if (trimmed.startsWith('- ')) {
-      const items: string[] = [];
-      while (i < lines.length && (lines[i] ?? '').trim().startsWith('- ')) {
-        items.push((lines[i] ?? '').trim().slice(2));
-        i += 1;
-      }
-      blocks.push({ type: 'list', content: '', items });
-      continue;
-    }
-
-    const paraLines: string[] = [trimmed];
-    i += 1;
-    while (
-      i < lines.length &&
-      (lines[i] ?? '').trim().length > 0 &&
-      !(lines[i] ?? '').trim().startsWith('#') &&
-      !(lines[i] ?? '').trim().startsWith('- ') &&
-      !(lines[i] ?? '').trim().startsWith('```')
-    ) {
-      paraLines.push((lines[i] ?? '').trim());
-      i += 1;
-    }
-    blocks.push({ type: 'paragraph', content: paraLines.join(' ') });
-  }
-
-  return blocks;
-}
-
-function renderInlineFormatting(text: string): ReactNode[] {
-  const tokens = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
-  return tokens.map((token, idx) => {
-    if (token.startsWith('**') && token.endsWith('**')) {
-      return (
-        <strong key={idx} className="font-semibold text-[var(--text-primary)]">
-          {token.slice(2, -2)}
-        </strong>
-      );
-    }
-    if (token.startsWith('`') && token.endsWith('`')) {
-      return (
-        <code
-          key={idx}
-          className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[12px] text-[var(--accent-primary)]"
-        >
-          {token.slice(1, -1)}
-        </code>
-      );
-    }
-    return <span key={idx}>{token}</span>;
-  });
 }
 
 export function ConceptAndQuizPanel({
@@ -114,7 +22,6 @@ export function ConceptAndQuizPanel({
   );
   const [submitted, setSubmitted] = useState<boolean>(predictPassed);
 
-  const blocks = parseSimpleMarkdown(lesson.conceptMarkdownVi);
   const isCorrect =
     submitted && selectedIndex === lesson.predictQuiz.correctIndex;
 
@@ -135,68 +42,17 @@ export function ConceptAndQuizPanel({
           </p>
           <ul className="mt-2 list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-[var(--text-secondary)]">
             {lesson.learningObjectives.map((obj) => (
-              <li key={obj}>{obj}</li>
+              <li key={obj}>
+                <RichTextInline text={obj} />
+              </li>
             ))}
           </ul>
         </div>
 
-        <div className="space-y-3.5 text-[14.5px] leading-7 text-[var(--text-primary)]">
-          {blocks.map((block, idx) => {
-            if (block.type === 'heading') {
-              return (
-                <h3
-                  key={idx}
-                  className="pt-2 text-base font-semibold text-[var(--text-primary)]"
-                >
-                  {renderInlineFormatting(block.content)}
-                </h3>
-              );
-            }
-            if (block.type === 'list' && block.items) {
-              return (
-                <ul
-                  key={idx}
-                  className="list-disc space-y-1.5 pl-5 text-[14px] leading-relaxed text-[var(--text-secondary)]"
-                >
-                  {block.items.map((item, itemIdx) => (
-                    <li key={itemIdx}>{renderInlineFormatting(item)}</li>
-                  ))}
-                </ul>
-              );
-            }
-            if (block.type === 'code') {
-              return (
-                <div
-                  key={idx}
-                  className="overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-code)]"
-                >
-                  <div className="flex items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5">
-                    <span className="font-mono text-[11px] text-[var(--text-secondary)]">
-                      Ví dụ Python 3.14
-                    </span>
-                    {onTryExampleCode && (
-                      <button
-                        type="button"
-                        onClick={() => onTryExampleCode(block.content)}
-                        className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent-primary)] transition hover:border-[var(--accent-primary)]"
-                      >
-                        Nạp vào trình soạn thảo
-                      </button>
-                    )}
-                  </div>
-                  <pre className="overflow-x-auto p-3.5 font-mono text-[13px] leading-relaxed whitespace-pre-wrap break-words text-[var(--text-primary)]">
-                    {block.content}
-                  </pre>
-                </div>
-              );
-            }
-            return (
-              <p key={idx} className="text-[14px] leading-7 text-[var(--text-secondary)]">
-                {renderInlineFormatting(block.content)}
-              </p>
-            );
-          })}
-        </div>
+        <RichMarkdown
+          content={lesson.conceptMarkdownVi}
+          onTryCode={onTryExampleCode}
+        />
       </div>
 
       <div
@@ -298,7 +154,7 @@ export function ConceptAndQuizPanel({
                 : 'Chưa đúng lắm — hãy xem giải thích và thử chọn lại:'}
             </p>
             <p className="mt-1 text-[var(--text-secondary)]">
-              {lesson.predictQuiz.explanationVi}
+              <RichTextInline text={lesson.predictQuiz.explanationVi} />
             </p>
           </div>
         )}

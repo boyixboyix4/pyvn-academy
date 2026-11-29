@@ -1,5 +1,6 @@
 import type { LessonTestCase } from '../../types/lesson';
 import type { GradeResult } from '../../workers/protocol';
+import { RichTextInline } from '../common/RichMarkdown';
 
 export interface TestResultsPanelProps {
   testCases: LessonTestCase[];
@@ -68,7 +69,9 @@ export function TestResultsPanel({
           </p>
           <ul className="mt-1 list-disc space-y-1 pl-4">
             {gradeResult.astErrors.map((err, idx) => (
-              <li key={idx}>{err}</li>
+              <li key={idx}>
+                <RichTextInline text={err} />
+              </li>
             ))}
           </ul>
         </div>
@@ -99,11 +102,11 @@ export function TestResultsPanel({
                 <span className={`font-bold ${iconColor}`}>{icon}</span>
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-[var(--text-primary)]">
-                    {tc.descriptionVi}
+                    <RichTextInline text={tc.descriptionVi} />
                   </p>
                   {outcome && !outcome.passed && (
                     <p className="mt-1 text-[var(--accent-danger)]">
-                      {outcome.messageVi}
+                      <RichTextInline text={outcome.messageVi} />
                     </p>
                   )}
                 </div>
@@ -131,7 +134,9 @@ export function TestResultsPanel({
           </p>
           <ul className="mt-1 list-disc space-y-1 pl-4">
             {gradeResult.pep8Warnings.map((warn, idx) => (
-              <li key={idx}>{warn}</li>
+              <li key={idx}>
+                <RichTextInline text={warn} />
+              </li>
             ))}
           </ul>
         </div>

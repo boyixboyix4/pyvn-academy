@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   extractSelfCheckFromMarkdown,
   loadLessonNote,
   NOTE_QUICK_TAGS,
   saveLessonNote,
 } from '../../utils/studyDataStore';
+import { RichMarkdown } from '../common/RichMarkdown';
 
 export interface LessonNotesDrawerProps {
   isOpen: boolean;
@@ -21,116 +22,6 @@ const THREE_PART_TEMPLATE = `### Bẫy vừa dính
 
 ### Câu hỏi tự kiểm tra
 - `;
-
-function renderSimpleMarkdown(md: string) {
-  const lines = md.split(/\r?\n/);
-  const elements: ReactNode[] = [];
-  let inCodeBlock = false;
-  let codeLines: string[] = [];
-
-  const formatInline = (text: string) => {
-    const parts = text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
-    return parts.map((part, idx) => {
-      if (part.startsWith('`') && part.endsWith('`') && part.length >= 2) {
-        return (
-          <code
-            key={idx}
-            className="rounded bg-[var(--bg-inset)] px-1 py-0.5 font-mono text-[11px] text-[var(--accent-colab)]"
-          >
-            {part.slice(1, -1)}
-          </code>
-        );
-      }
-      if (part.startsWith('**') && part.endsWith('**') && part.length >= 4) {
-        return (
-          <strong key={idx} className="font-semibold text-[var(--text-primary)]">
-            {part.slice(2, -2)}
-          </strong>
-        );
-      }
-      return <span key={idx}>{part}</span>;
-    });
-  };
-
-  lines.forEach((rawLine, idx) => {
-    const trimmed = rawLine.trim();
-    if (trimmed.startsWith('```')) {
-      if (inCodeBlock) {
-        elements.push(
-          <pre
-            key={`code-${idx}`}
-            className="my-2 overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-inset)] p-2.5 font-mono text-[11px] text-[var(--text-primary)]"
-          >
-            {codeLines.join('\n')}
-          </pre>,
-        );
-        codeLines = [];
-        inCodeBlock = false;
-      } else {
-        inCodeBlock = true;
-      }
-      return;
-    }
-
-    if (inCodeBlock) {
-      codeLines.push(rawLine);
-      return;
-    }
-
-    if (!trimmed) {
-      elements.push(<div key={`sp-${idx}`} className="h-2" />);
-      return;
-    }
-
-    if (trimmed.startsWith('### ')) {
-      elements.push(
-        <h4
-          key={`h3-${idx}`}
-          className="mt-2.5 text-xs font-bold text-[var(--accent-colab)]"
-        >
-          {trimmed.slice(4)}
-        </h4>,
-      );
-      return;
-    }
-
-    if (trimmed.startsWith('## ') || trimmed.startsWith('# ')) {
-      const text = trimmed.replace(/^#+\s*/, '');
-      elements.push(
-        <h3
-          key={`h2-${idx}`}
-          className="mt-2 text-sm font-bold text-[var(--text-primary)]"
-        >
-          {text}
-        </h3>,
-      );
-      return;
-    }
-
-    if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-      elements.push(
-        <li
-          key={`li-${idx}`}
-          className="ml-4 list-disc text-xs leading-relaxed text-[var(--text-primary)]"
-        >
-          {formatInline(trimmed.slice(2))}
-        </li>,
-      );
-      return;
-    }
-
-    elements.push(
-      <p
-        key={`p-${idx}`}
-        className="text-xs leading-relaxed text-[var(--text-primary)]"
-      >
-        {formatInline(rawLine)}
-      </p>,
-    );
-  });
-
-  return elements;
-}
 
 export function LessonNotesDrawer({
   isOpen,
@@ -362,7 +253,7 @@ export function LessonNotesDrawer({
               className="min-h-[260px] flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5"
             >
               {contentMd.trim() ? (
-                <div className="space-y-1">{renderSimpleMarkdown(contentMd)}</div>
+                <RichMarkdown content={contentMd} compact />
               ) : (
                 <p className="text-xs text-[var(--text-muted)]">
                   Chưa có nội dung ghi chú cho bài học này.

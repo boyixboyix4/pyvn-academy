@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { ViErrorInfo } from '../../workers/protocol';
+import { RichTextInline } from '../common/RichMarkdown';
 
 export interface ViErrorCardProps {
   error: ViErrorInfo;
@@ -54,7 +55,7 @@ export function ViErrorCard({ error, onSaveErrorToNotes }: ViErrorCardProps) {
             1. Vị trí lỗi
           </dt>
           <dd className="mt-0.5 text-[var(--text-primary)]">
-            {error.locationVi}
+            <RichTextInline text={error.locationVi} />
           </dd>
         </div>
         <div>
@@ -62,7 +63,7 @@ export function ViErrorCard({ error, onSaveErrorToNotes }: ViErrorCardProps) {
             2. Nguyên nhân
           </dt>
           <dd className="mt-0.5 text-[var(--text-primary)]">
-            {error.causeVi}
+            <RichTextInline text={error.causeVi} />
           </dd>
         </div>
         <div>
@@ -70,7 +71,7 @@ export function ViErrorCard({ error, onSaveErrorToNotes }: ViErrorCardProps) {
             3. Gợi ý sửa
           </dt>
           <dd className="mt-0.5 text-[var(--text-primary)]">
-            {error.suggestionVi}
+            <RichTextInline text={error.suggestionVi} />
           </dd>
         </div>
       </dl>

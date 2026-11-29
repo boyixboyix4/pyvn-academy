@@ -30,7 +30,11 @@ import {
 import type { AstReviewTip, VfsMode, ViErrorInfo } from '../../workers/protocol';
 import { CodeEditor } from '../CodeEditor';
 import { TerminalPanel } from '../TerminalPanel';
-import { ExerciseTimebox } from '../timers/ExerciseTimebox';
+import {
+  ExerciseTimebox,
+  type NavigationLockState,
+} from '../timers/ExerciseTimebox';
+import { AutoHintFailCard } from './AutoHintFailCard';
 import { ConceptAndQuizPanel } from './ConceptAndQuizPanel';
 import {
   DomSandboxPanel,
@@ -42,6 +46,7 @@ import { ParsonsPanel } from './ParsonsPanel';
 import { StepVisualizerPanel } from './StepVisualizerPanel';
 import { TestResultsPanel } from './TestResultsPanel';
 import { ViErrorCard } from './ViErrorCard';
+import { VisualChallengeCanvas } from './VisualChallengeCanvas';
 
 const LazyCodeDiffModal = lazy(() =>
   import('./CodeDiffModal').then((mod) => ({ default: mod.CodeDiffModal })),
@@ -61,6 +66,7 @@ export interface LessonWorkspaceProps {
   filesDrawerOpen: boolean;
   onCloseFilesDrawer: () => void;
   shortcutAction?: { type: LessonShortcutAction; nonce: number } | null;
+  onNavigationLockChange?: (state: NavigationLockState) => void;
 }
 
 type LeftTierTab = 'concept' | 'parsons' | 'challenge';
@@ -80,6 +86,7 @@ export function LessonWorkspace({
   filesDrawerOpen,
   onCloseFilesDrawer,
   shortcutAction,
+  onNavigationLockChange,
 }: LessonWorkspaceProps) {
   const [progress, setProgress] = useState<LessonProgress>(() =>
     loadLessonProgress(lesson.id, lesson.codingChallenge.starterFiles),
@@ -109,6 +116,8 @@ export function LessonWorkspace({
       loadLessonRefactorHistory(lesson.id),
     );
   const [codingPassedNonce, setCodingPassedNonce] = useState<number>(0);
+  const [failCount, setFailCount] = useState<number>(0);
+  const [passBannerVisible, setPassBannerVisible] = useState<boolean>(false);
   const [firstTypeNonce, setFirstTypeNonce] = useState<number>(0);
   const [exerciseTimerToggleNonce, setExerciseTimerToggleNonce] =
     useState<number>(0);
@@ -122,6 +131,7 @@ export function LessonWorkspace({
   } | null>(null);
   const lastHandledNonceRef = useRef<number>(0);
   const lastTrackedGradeRef = useRef<object | null>(null);
+  const lastHandledFailGradeRef = useRef<object | null>(null);
   const typedThisLessonRef = useRef<boolean>(false);
 
   const isMac = useMemo(() => isMacPlatform(), []);
@@ -161,8 +171,11 @@ export function LessonWorkspace({
     setEarlyUnlockConfirmOpen(false);
     setResetProgressConfirmOpen(false);
     setRefactorHistory(loadLessonRefactorHistory(lesson.id));
+    setFailCount(0);
+    setPassBannerVisible(false);
     typedThisLessonRef.current = false;
     lastTrackedGradeRef.current = null;
+    lastHandledFailGradeRef.current = null;
     lastAudioSignatureRef.current = '';
     runner.clearOutput();
     runner.clearResults();
@@ -199,16 +212,37 @@ export function LessonWorkspace({
   const mainPyCode = progress.savedFiles['main.py'] ?? '';
   const isBusy = runner.isRunning || runner.isGrading || runner.isTracing;
 
-  // Mark codingPassed and record refactor/solve time when grade succeeds
+  // Mark codingPassed and record refactor/solve time when grade succeeds;
+  // track consecutive fails and auto-unlock progressive hints 1 -> 2 when failing.
   useEffect(() => {
     const grade = runner.gradeResult;
-    if (!grade?.passed || lastTrackedGradeRef.current === grade) {
+    if (!grade) return;
+
+    if (!grade.passed) {
+      if (lastHandledFailGradeRef.current === grade) return;
+      lastHandledFailGradeRef.current = grade;
+      setPassBannerVisible(false);
+      setFailCount((prevFail) => {
+        const nextFail = prevFail + 1;
+        const targetHintLevel = nextFail === 1 ? 1 : 2;
+        setProgress((prev) =>
+          prev.unlockedHintLevel < targetHintLevel
+            ? { ...prev, unlockedHintLevel: targetHintLevel }
+            : prev,
+        );
+        return nextFail;
+      });
+      return;
+    }
+
+    if (lastTrackedGradeRef.current === grade) {
       return;
     }
     lastTrackedGradeRef.current = grade;
     if (!progress.codingPassed) {
       setProgress((prev) => ({ ...prev, codingPassed: true }));
     }
+    setPassBannerVisible(true);
     const updatedHistory = recordFirstPassOrRefactor(
       lesson.id,
       mainPyCode,
@@ -586,9 +620,11 @@ export function LessonWorkspace({
           <ExerciseTimebox
             lessonId={lesson.id}
             estimatedMinutes={lesson.estimatedMinutes}
+            isLessonPassed={progress.codingPassed}
             codingPassedSignal={codingPassedNonce}
             firstTypeSignal={firstTypeNonce}
             toggleSignal={exerciseTimerToggleNonce}
+            onLockStateChange={onNavigationLockChange}
           />
         </div>
         <h2 className="text-lg font-bold tracking-tight text-[var(--text-primary)] sm:text-xl">
@@ -701,14 +737,57 @@ export function LessonWorkspace({
 
       {activeTier === 'challenge' && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-            <span className="rounded bg-[var(--accent-success-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--accent-success)]">
-              Tầng 3 — Thử thách gõ mã tự động chấm
-            </span>
-            <div className="mt-2.5 text-sm leading-relaxed whitespace-pre-wrap text-[var(--text-primary)]">
-              {lesson.codingChallenge.promptVi}
+          <VisualChallengeCanvas
+            lesson={lesson}
+            gradeResult={runner.gradeResult}
+          />
+
+          {passBannerVisible && progress.codingPassed && (
+            <div
+              data-testid="lesson-pass-celebration"
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent-success)]/55 bg-[var(--accent-success-soft)] px-4 py-2.5 text-xs text-[var(--text-primary)]"
+            >
+              <span>
+                🎉 <strong className="text-[var(--accent-success)]">Chúc mừng bạn đã Pass 100%!</strong>{' '}
+                Đã ghi nhận tiến độ hoàn thành và mở khóa chuyển sang bài tiếp theo.
+              </span>
+              <button
+                type="button"
+                onClick={handleOpenCodeDiff}
+                className="rounded-md bg-[var(--accent-colab-solid)] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:opacity-90"
+              >
+                So sánh lời giải
+              </button>
             </div>
-          </div>
+          )}
+
+          {runner.gradeResult && !runner.gradeResult.passed && !runner.isGrading && (
+            <AutoHintFailCard
+              gradeResult={runner.gradeResult}
+              testCases={lesson.codingChallenge.testCases}
+              hints={lesson.codingChallenge.progressiveHintsVi}
+              failCount={failCount}
+              unlockedHintLevel={progress.unlockedHintLevel}
+              onUnlockHintLevel3={() =>
+                setProgress((prev) => ({
+                  ...prev,
+                  unlockedHintLevel: Math.max(prev.unlockedHintLevel, 3),
+                }))
+              }
+              onSaveErrorToNotes={handleSaveErrorToNotes}
+            />
+          )}
+
+          <TestResultsPanel
+            testCases={lesson.codingChallenge.testCases}
+            gradeResult={runner.gradeResult}
+            isGrading={runner.isGrading}
+            codingPassed={progress.codingPassed}
+            unlockedHintLevel={progress.unlockedHintLevel}
+            onOpenCodeDiff={handleOpenCodeDiff}
+            onRequestEarlyUnlockDiff={() => setEarlyUnlockConfirmOpen(true)}
+          />
 
           <HintAccordion
             hints={lesson.codingChallenge.progressiveHintsVi}
@@ -719,16 +798,6 @@ export function LessonWorkspace({
                 unlockedHintLevel: Math.min(3, prev.unlockedHintLevel + 1),
               }))
             }
-          />
-
-          <TestResultsPanel
-            testCases={lesson.codingChallenge.testCases}
-            gradeResult={runner.gradeResult}
-            isGrading={runner.isGrading}
-            codingPassed={progress.codingPassed}
-            unlockedHintLevel={progress.unlockedHintLevel}
-            onOpenCodeDiff={handleOpenCodeDiff}
-            onRequestEarlyUnlockDiff={() => setEarlyUnlockConfirmOpen(true)}
           />
         </div>
       )}
@@ -1143,7 +1212,9 @@ export function LessonWorkspace({
         /* NOTEBOOK MODE: Single natural-scroll centered column */
         <div
           data-testid="workspace-notebook-mode"
-          className="mx-auto max-w-4xl space-y-5 px-3 py-5 sm:px-6"
+          className={`mx-auto max-w-4xl space-y-5 px-3 sm:px-6 ${
+            focusMode ? 'pb-8 pt-14' : 'py-5'
+          }`}
         >
           {lessonHeaderBlock}
           {tierTabsBlock}
@@ -1158,12 +1229,16 @@ export function LessonWorkspace({
           ref={splitContainerRef}
           data-testid="workspace-split-mode"
           style={{ ['--split-ratio' as string]: `${splitRatio}%` }}
-          className={`flex flex-col lg:flex-row lg:overflow-hidden ${
-            focusMode ? 'lg:h-screen' : 'lg:h-[calc(100vh-48px)]'
+          className={`flex min-h-0 flex-col lg:flex-row lg:overflow-hidden ${
+            focusMode ? 'h-full lg:h-screen' : 'lg:h-[calc(100vh-48px)]'
           }`}
         >
           {/* Left Pane: Lesson & Tests */}
-          <div className="min-w-0 border-b border-[var(--border-subtle)] p-4 sm:px-5 lg:w-[var(--split-ratio)] lg:shrink-0 lg:overflow-y-auto lg:border-b-0">
+          <div
+            className={`min-h-0 min-w-0 border-b border-[var(--border-subtle)] px-4 pb-4 sm:px-5 lg:h-full lg:w-[var(--split-ratio)] lg:shrink-0 lg:overflow-y-auto lg:border-b-0 ${
+              focusMode ? 'pt-12' : 'pt-4'
+            }`}
+          >
             <div className="space-y-4">
               {lessonHeaderBlock}
               {tierTabsBlock}
@@ -1187,7 +1262,11 @@ export function LessonWorkspace({
           </div>
 
           {/* Right Pane: CodeMirror 6 + Terminal / Visualizer / Sandbox */}
-          <div className="min-w-0 flex-1 p-4 sm:px-5 lg:overflow-y-auto">
+          <div
+            className={`min-h-0 min-w-0 flex-1 px-4 pb-4 sm:px-5 lg:h-full lg:overflow-y-auto ${
+              focusMode ? 'pt-12' : 'pt-4'
+            }`}
+          >
             {codeCellBlock}
           </div>
         </div>
@@ -1233,6 +1312,8 @@ export function LessonWorkspace({
                   );
                   runner.clearOutput();
                   runner.clearResults();
+                  setFailCount(0);
+                  setPassBannerVisible(false);
                   setResetProgressConfirmOpen(false);
                 }}
                 className="rounded-lg bg-[var(--accent-danger-solid)] px-3.5 py-1.5 font-semibold text-white"

@@ -163,7 +163,7 @@ export function ShortcutsModal({
         {/* Footer */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5">
           <span className="text-[11px] text-[var(--text-secondary)]">
-            Nhấn <kbd className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10px]">Esc</kbd> để đóng
+            Nhấn <kbd className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10px]">Esc</kbd> để đóng (hoặc thoát Focus Mode)
           </span>
           <button
             type="button"

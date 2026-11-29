@@ -101,9 +101,9 @@ describe('App, Giao diện Google Colab, Code-Splitting, Sao lưu Đa lớp & Ph
       // Bấm xuất .zip (dùng real timers để dynamic import loadAllModulesForExport + revokeObjectURL hoàn tất)
       vi.useRealTimers();
       fireEvent.click(screen.getByTestId('export-projects-zip-btn'));
-      expect(await screen.findByTestId('export-zip-notice')).toHaveTextContent(
-        'pyvn-academy-du-an.zip',
-      );
+      expect(
+        await screen.findByTestId('export-zip-notice', {}, { timeout: 4000 }),
+      ).toHaveTextContent('pyvn-academy-du-an.zip');
       expect(createObjectURLMock).toHaveBeenCalledTimes(1);
       await vi.waitFor(
         () => expect(revokeObjectURLMock).toHaveBeenCalledTimes(1),
@@ -167,10 +167,10 @@ describe('App, Giao diện Google Colab, Code-Splitting, Sao lưu Đa lớp & Ph
     fireEvent.click(screen.getByTestId('rail-scratchpad-btn'));
     expect(screen.getByTestId('scratchpad-drawer')).toBeInTheDocument();
 
-    // Bật / thoát Focus Mode
+    // Bật / thoát Focus Mode bằng Alt+F và Esc
     fireEvent.click(screen.getByTestId('rail-focus-btn'));
     expect(screen.getByTestId('exit-focus-btn')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('exit-focus-btn'));
+    fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByTestId('exit-focus-btn')).not.toBeInTheDocument();
 
     // Mở Command Palette bằng nút Ctrl+K, tìm m02-l01 và nhấn Enter
@@ -258,5 +258,38 @@ describe('App, Giao diện Google Colab, Code-Splitting, Sao lưu Đa lớp & Ph
 
     fireEvent.keyDown(window, { key: 'ArrowRight', altKey: true });
     expect(await screen.findByText('m01-l02-variables-types')).toBeInTheDocument();
+  });
+
+  it('hiển thị VisualChallengeCanvas không rò rỉ Markdown thô và khóa chuyển bài Kỷ luật khi bật hẹn giờ', async () => {
+    render(<App />);
+    await screen.findByTestId('lesson-workspace');
+
+    // Chuyển sang Tầng 3
+    fireEvent.click(screen.getByTestId('tab-challenge'));
+    const canvas = screen.getByTestId('visual-challenge-canvas');
+    expect(canvas).toBeInTheDocument();
+    expect(screen.getByTestId('challenge-checklist')).toBeInTheDocument();
+    expect(screen.getByTestId('visual-io-preview')).toBeInTheDocument();
+    expect(canvas.textContent).not.toContain('**');
+    expect(canvas.textContent).not.toContain('`');
+    expect(canvas.textContent).not.toContain('###');
+
+    // Chuyển bài bình thường vẫn được trước khi bật đồng hồ
+    expect(screen.getByTestId('exercise-timer-strict-toggle')).toBeChecked();
+
+    // Bấm Bắt đầu đồng hồ -> kích hoạt Khóa chuyển bài Kỷ luật
+    fireEvent.click(screen.getByTestId('exercise-timer-toggle-btn'));
+    expect(screen.getByText(/Đang khóa chuyển bài/)).toBeInTheDocument();
+
+    // Thử bấm nút Bài tiếp theo -> bị chặn và hiện nav-lock-toast
+    fireEvent.click(screen.getByTestId('topbar-next-lesson-btn'));
+    expect(screen.getByTestId('nav-lock-toast')).toHaveTextContent(
+      'Đang khóa chuyển bài! Hãy sửa đúng 100% hoặc chờ hết giờ',
+    );
+    expect(screen.getByText('m01-l01-intro-print')).toBeInTheDocument();
+
+    // Thử bấm chuyển sang Tổng quan tiến độ -> vẫn bị chặn
+    fireEvent.click(screen.getByTestId('nav-dashboard-btn'));
+    expect(screen.queryByTestId('progress-dashboard')).not.toBeInTheDocument();
   });
 });

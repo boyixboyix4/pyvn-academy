@@ -11,6 +11,7 @@ export interface OutlineDrawerProps {
   activeLessonId: string;
   onSelectLesson: (lessonId: string) => void;
   onClose: () => void;
+  navigationLocked?: boolean;
 }
 
 function normalizeVietnamese(text: string): string {
@@ -26,6 +27,7 @@ export function OutlineDrawer({
   activeLessonId,
   onSelectLesson,
   onClose,
+  navigationLocked = false,
 }: OutlineDrawerProps) {
   const [filterText, setFilterText] = useState('');
   const [progressMap, setProgressMap] = useState<Record<string, LessonProgress>>(
@@ -144,10 +146,12 @@ export function OutlineDrawer({
                   onClick={() => {
                     const firstInMod = mod.lessons[0];
                     if (firstInMod && !isModuleActive) {
-                      setExpandedModules((prev) => ({
-                        ...prev,
-                        [mod.id]: true,
-                      }));
+                      if (!navigationLocked) {
+                        setExpandedModules((prev) => ({
+                          ...prev,
+                          [mod.id]: true,
+                        }));
+                      }
                       onSelectLesson(firstInMod.id);
                     } else {
                       setExpandedModules((prev) => ({
@@ -191,7 +195,7 @@ export function OutlineDrawer({
                           data-testid={`lesson-pill-${item.id}`}
                           onClick={() => {
                             onSelectLesson(item.id);
-                            if (window.innerWidth < 768) {
+                            if (!navigationLocked && window.innerWidth < 768) {
                               onClose();
                             }
                           }}

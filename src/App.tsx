@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackupSyncModal } from './components/BackupSyncModal';
 import { GuideHub } from './components/GuideHub';
 import { Playground } from './components/Playground';
@@ -11,6 +11,7 @@ import { ScratchpadDrawer } from './components/colab/ScratchpadDrawer';
 import { TopBar, type AppView } from './components/colab/TopBar';
 import { LessonNotesDrawer } from './components/lesson/LessonNotesDrawer';
 import { LessonWorkspace } from './components/lesson/LessonWorkspace';
+import type { NavigationLockState } from './components/timers/ExerciseTimebox';
 import { FocusSessionTimer } from './components/timers/FocusSessionTimer';
 import {
   matchGlobalShortcut,
@@ -60,6 +61,14 @@ export function App() {
   const [notesMap, setNotesMap] = useState<Record<string, LessonNoteEntry>>(() =>
     loadAllLessonNotes(),
   );
+  const [navigationLock, setNavigationLock] = useState<NavigationLockState>({
+    locked: false,
+    remainingSeconds: 0,
+    remainingLabel: '00:00',
+    lessonId: '',
+  });
+  const [navLockToast, setNavLockToast] = useState<string | null>(null);
+  const navLockToastTimerRef = useRef<number | null>(null);
 
   const { theme, toggleTheme } = useTheme();
   const backup = useBackupSync();
@@ -145,10 +154,55 @@ export function App() {
     };
   }, [activeLessonMeta?.id, nextLessonMeta]);
 
-  const handleSelectLesson = useCallback((lessonId: string) => {
-    setSelectedLessonId(lessonId);
-    setView('lesson');
-  }, []);
+  const handleNavigationLockChange = useCallback(
+    (nextState: NavigationLockState) => {
+      setNavigationLock(nextState);
+      if (!nextState.locked) {
+        setNavLockToast(null);
+      }
+    },
+    [],
+  );
+
+  const showNavigationLockedToast = useCallback(() => {
+    const remaining = navigationLock.remainingLabel || '00:00';
+    setNavLockToast(
+      `Đang khóa chuyển bài! Hãy sửa đúng 100% hoặc chờ hết giờ (còn ${remaining}) để chuyển sang bài khác.`,
+    );
+    if (navLockToastTimerRef.current !== null) {
+      window.clearTimeout(navLockToastTimerRef.current);
+    }
+    navLockToastTimerRef.current = window.setTimeout(() => {
+      setNavLockToast(null);
+      navLockToastTimerRef.current = null;
+    }, 4500);
+  }, [navigationLock.remainingLabel]);
+
+  const handleSelectLesson = useCallback(
+    (lessonId: string) => {
+      if (navigationLock.locked && lessonId !== selectedLessonId) {
+        showNavigationLockedToast();
+        return;
+      }
+      setSelectedLessonId(lessonId);
+      setView('lesson');
+    },
+    [navigationLock.locked, selectedLessonId, showNavigationLockedToast],
+  );
+
+  const handleSelectView = useCallback(
+    (nextView: AppView, nextDashboardTab?: 'overview' | 'notes') => {
+      if (navigationLock.locked && nextView !== 'lesson') {
+        showNavigationLockedToast();
+        return;
+      }
+      if (nextView === 'dashboard') {
+        setDashboardTab(nextDashboardTab ?? 'overview');
+      }
+      setView(nextView);
+    },
+    [navigationLock.locked, showNavigationLockedToast],
+  );
 
   const triggerLessonAction = useCallback((type: LessonShortcutAction) => {
     setView('lesson');
@@ -205,7 +259,7 @@ export function App() {
           setShortcutsModalOpen(false);
           setCommandPaletteOpen(false);
           setBackupModalOpen(false);
-          setView('guide');
+          handleSelectView('guide');
           break;
         case 'prevLesson':
           if (prevLessonMeta) {
@@ -238,6 +292,7 @@ export function App() {
     [
       focusTimer,
       handleSelectLesson,
+      handleSelectView,
       nextLessonMeta,
       prevLessonMeta,
       toggleDrawer,
@@ -250,6 +305,20 @@ export function App() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.key === 'Escape' &&
+        focusMode &&
+        !commandPaletteOpen &&
+        !shortcutsModalOpen &&
+        !backupModalOpen &&
+        activeDrawer === null &&
+        !document.querySelector('[role="dialog"]')
+      ) {
+        event.preventDefault();
+        toggleFocusMode();
+        return;
+      }
+
       const action = matchGlobalShortcut(event);
       if (!action) return;
       event.preventDefault();
@@ -258,25 +327,36 @@ export function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [dispatchShortcutAction]);
+  }, [
+    activeDrawer,
+    backupModalOpen,
+    commandPaletteOpen,
+    dispatchShortcutAction,
+    focusMode,
+    shortcutsModalOpen,
+    toggleFocusMode,
+  ]);
 
   const activeLessonReady =
     loadedLesson !== null && loadedLesson.id === activeLessonMeta?.id;
   const hasCurrentLessonNote = Boolean(
     activeLessonMeta && notesMap[activeLessonMeta.id],
   );
+  const isFullViewportSplitFocus =
+    focusMode && view === 'lesson' && layoutMode === 'split';
 
   return (
-    <div className="flex min-h-screen flex-col overflow-x-clip bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div
+      className={`flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] ${
+        isFullViewportSplitFocus
+          ? 'h-screen w-screen overflow-hidden'
+          : 'min-h-screen overflow-x-clip'
+      }`}
+    >
       {!focusMode && (
         <TopBar
           view={view}
-          onSelectView={(nextView) => {
-            if (nextView === 'dashboard') {
-              setDashboardTab('overview');
-            }
-            setView(nextView);
-          }}
+          onSelectView={(nextView) => handleSelectView(nextView)}
           activeLessonMeta={activeLessonMeta}
           activeModuleTitle={activeModuleMeta?.titleVi ?? 'M1'}
           activeIndex={activeIndex}
@@ -299,19 +379,45 @@ export function App() {
           theme={theme}
           onToggleTheme={toggleTheme}
           isCrossOriginIsolated={isCrossOriginIsolated}
+          navigationLocked={navigationLock.locked}
+          navigationLockLabel={navigationLock.remainingLabel}
         />
       )}
 
+      {navLockToast && (
+        <div
+          data-testid="nav-lock-toast"
+          role="alert"
+          className={`fixed left-1/2 z-50 w-[min(92vw,520px)] -translate-x-1/2 rounded-xl border border-[var(--accent-amber)]/65 bg-[var(--bg-elevated)] px-4 py-2.5 text-xs font-medium text-[var(--text-primary)] shadow-2xl backdrop-blur ${
+            focusMode ? 'top-3' : 'top-14'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <span className="leading-relaxed text-[var(--accent-amber)]">
+              🔒 {navLockToast}
+            </span>
+            <button
+              type="button"
+              aria-label="Đóng thông báo khóa chuyển bài"
+              onClick={() => setNavLockToast(null)}
+              className="shrink-0 text-sm text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
+
       {focusMode && (
-        <div className="fixed right-3 top-3 z-50 flex items-center gap-2">
+        <div className="fixed right-3 top-2.5 z-50 flex items-center gap-2 opacity-65 transition-opacity duration-200 hover:opacity-100 focus-within:opacity-100">
           <FocusSessionTimer timer={focusTimer} compact />
           <button
             type="button"
             data-testid="exit-focus-btn"
             onClick={toggleFocusMode}
-            className="rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)]/95 px-3 py-1 text-xs font-medium text-[var(--text-secondary)] shadow-lg backdrop-blur transition hover:text-[var(--text-primary)]"
+            className="rounded-full border border-[var(--border-strong)] bg-[var(--bg-elevated)]/85 px-3 py-1 text-xs font-medium text-[var(--text-secondary)] shadow-lg backdrop-blur-md transition hover:border-[var(--accent-colab)] hover:text-[var(--text-primary)]"
           >
-            Thoát tập trung (Alt+F)
+            Thoát Focus • Esc / Alt+F
           </button>
         </div>
       )}
@@ -332,8 +438,8 @@ export function App() {
         )}
 
         <main
-          className={`min-w-0 flex-1 ${
-            focusMode ? 'pb-6' : 'pb-14 md:pb-0'
+          className={`min-h-0 min-w-0 flex-1 ${
+            focusMode ? '' : 'pb-14 md:pb-0'
           }`}
         >
           {view === 'lesson' && activeLessonMeta ? (
@@ -352,6 +458,7 @@ export function App() {
                 filesDrawerOpen={activeDrawer === 'files'}
                 onCloseFilesDrawer={closeDrawer}
                 shortcutAction={lessonActionSignal}
+                onNavigationLockChange={handleNavigationLockChange}
               />
             ) : (
               <div
@@ -410,6 +517,7 @@ export function App() {
         activeLessonId={activeLessonMeta?.id ?? ''}
         onSelectLesson={handleSelectLesson}
         onClose={closeDrawer}
+        navigationLocked={navigationLock.locked}
       />
 
       <ScratchpadDrawer
@@ -428,7 +536,7 @@ export function App() {
       <ShortcutsModal
         isOpen={shortcutsModalOpen}
         onClose={() => setShortcutsModalOpen(false)}
-        onOpenFullGuide={() => setView('guide')}
+        onOpenFullGuide={() => handleSelectView('guide')}
       />
 
       <BackupSyncModal
@@ -452,18 +560,10 @@ export function App() {
         onOpenOutline={() => toggleDrawer('outline')}
         onOpenShortcutsModal={() => setShortcutsModalOpen(true)}
         onOpenBackupModal={() => setBackupModalOpen(true)}
-        onOpenNotesHub={() => {
-          setDashboardTab('notes');
-          setView('dashboard');
-        }}
+        onOpenNotesHub={() => handleSelectView('dashboard', 'notes')}
         onToggleFocusTimer={() => focusTimer.toggleRunning()}
         onOpenCodeDiff={() => triggerLessonAction('openCodeDiff')}
-        onSelectView={(nextView) => {
-          if (nextView === 'dashboard') {
-            setDashboardTab('overview');
-          }
-          setView(nextView);
-        }}
+        onSelectView={(nextView) => handleSelectView(nextView)}
       />
     </div>
   );

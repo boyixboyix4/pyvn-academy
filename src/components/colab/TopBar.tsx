@@ -34,6 +34,8 @@ export interface TopBarProps {
   theme: ThemeMode;
   onToggleTheme: (origin: { x: number; y: number }) => void;
   isCrossOriginIsolated: boolean;
+  navigationLocked?: boolean;
+  navigationLockLabel?: string;
 }
 
 export function TopBar({
@@ -57,6 +59,8 @@ export function TopBar({
   theme,
   onToggleTheme,
   isCrossOriginIsolated,
+  navigationLocked = false,
+  navigationLockLabel = '',
 }: TopBarProps) {
   const [cacheState, setCacheState] = useState<SwPrecacheState>(() =>
     getSwPrecacheState(),
@@ -153,24 +157,42 @@ export function TopBar({
           <button
             type="button"
             data-testid="nav-dashboard-btn"
+            aria-disabled={navigationLocked && view !== 'dashboard'}
+            title={
+              navigationLocked
+                ? `Đang khóa chuyển bài (còn ${navigationLockLabel})`
+                : 'Tổng quan tiến độ'
+            }
             onClick={() => onSelectView('dashboard')}
             className={`whitespace-nowrap rounded-md px-1.5 py-1 font-medium transition sm:px-2.5 ${
               view === 'dashboard'
                 ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                : navigationLocked
+                  ? 'cursor-not-allowed text-[var(--text-muted)] opacity-60'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <span className="hidden sm:inline">Tổng quan tiến độ</span>
+            <span className="hidden sm:inline">
+              {navigationLocked && view === 'lesson' ? '🔒 ' : ''}Tổng quan tiến độ
+            </span>
             <span className="sm:hidden">Tiến độ</span>
           </button>
           <button
             type="button"
             data-testid="nav-playground-btn"
+            aria-disabled={navigationLocked && view !== 'playground'}
+            title={
+              navigationLocked
+                ? `Đang khóa chuyển bài (còn ${navigationLockLabel})`
+                : 'Python 3.14 Playground'
+            }
             onClick={() => onSelectView('playground')}
             className={`whitespace-nowrap rounded-md px-1.5 py-1 font-medium transition sm:px-2.5 ${
               view === 'playground'
                 ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                : navigationLocked
+                  ? 'cursor-not-allowed text-[var(--text-muted)] opacity-60'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <span className="hidden sm:inline">Playground</span>
@@ -179,12 +201,19 @@ export function TopBar({
           <button
             type="button"
             data-testid="nav-guide-btn"
-            title={`Trung tâm Hướng dẫn & Phím tắt (${guideShortcut})`}
+            aria-disabled={navigationLocked && view !== 'guide'}
+            title={
+              navigationLocked
+                ? `Đang khóa chuyển bài (còn ${navigationLockLabel})`
+                : `Trung tâm Hướng dẫn & Phím tắt (${guideShortcut})`
+            }
             onClick={() => onSelectView('guide')}
             className={`whitespace-nowrap rounded-md px-1.5 py-1 font-medium transition sm:px-2.5 ${
               view === 'guide'
                 ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                : navigationLocked
+                  ? 'cursor-not-allowed text-[var(--text-muted)] opacity-60'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
             <span className="hidden sm:inline">Hướng dẫn</span>
@@ -218,23 +247,43 @@ export function TopBar({
           <div className="flex items-center gap-0.5">
             <button
               type="button"
+              data-testid="topbar-prev-lesson-btn"
               aria-label="Bài trước"
-              title={`Bài trước (${prevShortcut})`}
+              aria-disabled={navigationLocked}
+              title={
+                navigationLocked
+                  ? `Đang khóa chuyển bài (còn ${navigationLockLabel})`
+                  : `Bài trước (${prevShortcut})`
+              }
               disabled={!hasPrev}
               onClick={onPrevLesson}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-35"
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs transition disabled:opacity-35 ${
+                navigationLocked
+                  ? 'cursor-not-allowed text-[var(--accent-amber)] opacity-60'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+              }`}
             >
-              ←
+              {navigationLocked ? '🔒' : '←'}
             </button>
             <button
               type="button"
+              data-testid="topbar-next-lesson-btn"
               aria-label="Bài tiếp theo"
-              title={`Bài tiếp theo (${nextShortcut})`}
+              aria-disabled={navigationLocked}
+              title={
+                navigationLocked
+                  ? `Đang khóa chuyển bài (còn ${navigationLockLabel})`
+                  : `Bài tiếp theo (${nextShortcut})`
+              }
               disabled={!hasNext}
               onClick={onNextLesson}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs text-[var(--text-secondary)] transition hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-35"
+              className={`inline-flex h-7 w-7 items-center justify-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-xs transition disabled:opacity-35 ${
+                navigationLocked
+                  ? 'cursor-not-allowed text-[var(--accent-amber)] opacity-60'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+              }`}
             >
-              →
+              {navigationLocked ? '🔒' : '→'}
             </button>
           </div>
         </div>

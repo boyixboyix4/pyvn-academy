@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { LessonSpec } from '../../types/lesson';
+import { RichMarkdown, RichTextInline } from '../common/RichMarkdown';
 
 export interface ParsonsPanelProps {
   task: NonNullable<LessonSpec['parsonsTask']>;
@@ -165,9 +166,9 @@ export function ParsonsPanel({
               ? 'Tầng 2 — Faded Parsons (Xếp khối & điền khuyết)'
               : 'Tầng 2 — Xếp khối Parsons'}
           </span>
-          <p className="mt-2 text-sm leading-relaxed text-[var(--text-primary)]">
-            {task.promptVi}
-          </p>
+          <div className="mt-2">
+            <RichMarkdown content={task.promptVi} compact />
+          </div>
         </div>
         {passed && (
           <span className="rounded-full bg-[var(--accent-success-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent-success)]">
@@ -303,7 +304,7 @@ export function ParsonsPanel({
               : 'border-[var(--accent-amber)]/45 bg-[var(--accent-amber-soft)] text-[var(--text-primary)]'
           }`}
         >
-          {feedback.messageVi}
+          <RichTextInline text={feedback.messageVi} />
         </div>
       )}
     </div>

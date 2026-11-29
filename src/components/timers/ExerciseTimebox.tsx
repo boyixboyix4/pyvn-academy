@@ -9,18 +9,27 @@ import {
 } from '../../utils/studyDataStore';
 import { playAlarmTone } from '../../utils/webAudio';
 
+export interface NavigationLockState {
+  locked: boolean;
+  remainingSeconds: number;
+  remainingLabel: string;
+  lessonId: string;
+}
+
 export interface ExerciseTimeboxProps {
   lessonId: string;
   estimatedMinutes: number;
+  isLessonPassed: boolean;
   codingPassedSignal: number;
   firstTypeSignal: number;
   toggleSignal: number;
+  onLockStateChange?: (state: NavigationLockState) => void;
 }
 
 const AUTO_START_KEY = 'pyvn-academy-exercise-timer-autostart';
 
 function formatTimerMMSS(seconds: number): string {
-  const abs = Math.abs(Math.round(seconds));
+  const abs = Math.max(0, Math.abs(Math.round(seconds)));
   const mins = Math.floor(abs / 60);
   const secs = abs % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
@@ -29,14 +38,16 @@ function formatTimerMMSS(seconds: number): string {
 export function ExerciseTimebox({
   lessonId,
   estimatedMinutes,
+  isLessonPassed,
   codingPassedSignal,
   firstTypeSignal,
   toggleSignal,
+  onLockStateChange,
 }: ExerciseTimeboxProps) {
   const [targetMinutes, setTargetMinutes] = useState<number>(estimatedMinutes);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
   const [isRunning, setIsRunning] = useState<boolean>(false);
-  const [strictMode, setStrictMode] = useState<boolean>(false);
+  const [strictMode, setStrictMode] = useState<boolean>(true);
   const [strictAlertOpen, setStrictAlertOpen] = useState<boolean>(false);
   const [autoStartOnType, setAutoStartOnType] = useState<boolean>(() => {
     try {
@@ -65,7 +76,35 @@ export function ExerciseTimebox({
 
   const targetSeconds = Math.max(60, targetMinutes * 60);
   const remainingSeconds = targetSeconds - elapsedSeconds;
-  const isOvertime = remainingSeconds < 0;
+  const isOvertime = remainingSeconds <= 0 && elapsedSeconds >= targetSeconds;
+  const hasActiveAttempt = isRunning || elapsedSeconds > 0;
+  const isLocked =
+    strictMode &&
+    !isLessonPassed &&
+    hasActiveAttempt &&
+    remainingSeconds > 0;
+  const remainingLabel = formatTimerMMSS(remainingSeconds);
+
+  // Notify AppShell of lock state changes
+  useEffect(() => {
+    onLockStateChange?.({
+      locked: isLocked,
+      remainingSeconds: Math.max(0, remainingSeconds),
+      remainingLabel,
+      lessonId,
+    });
+  }, [isLocked, lessonId, onLockStateChange, remainingLabel, remainingSeconds]);
+
+  useEffect(() => {
+    return () => {
+      onLockStateChange?.({
+        locked: false,
+        remainingSeconds: 0,
+        remainingLabel: '00:00',
+        lessonId: lessonIdRef.current,
+      });
+    };
+  }, [onLockStateChange]);
 
   // Reset per-lesson timer cleanly and flush unrecorded practice seconds
   useEffect(() => {
@@ -100,21 +139,19 @@ export function ExerciseTimebox({
     const id = window.setInterval(() => {
       setElapsedSeconds((prev) => {
         const next = prev + 1;
-        if (
-          strictMode &&
-          !strictTriggeredRef.current &&
-          next >= targetMinutes * 60
-        ) {
+        if (!strictTriggeredRef.current && next >= targetMinutes * 60) {
           strictTriggeredRef.current = true;
           playAlarmTone(784);
-          setStrictAlertOpen(true);
-          setIsRunning(false);
+          if (strictMode && !isLessonPassed) {
+            setStrictAlertOpen(true);
+            setIsRunning(false);
+          }
         }
         return next;
       });
     }, 1000);
     return () => window.clearInterval(id);
-  }, [isRunning, strictMode, targetMinutes]);
+  }, [isLessonPassed, isRunning, strictMode, targetMinutes]);
 
   // Shortcut Alt+B toggle
   useEffect(() => {
@@ -132,10 +169,11 @@ export function ExerciseTimebox({
     }
   }, [autoStartOnType, firstTypeSignal, isRunning]);
 
-  // Record solve time when lesson passes
+  // Record solve time and unlock immediately when lesson passes
   useEffect(() => {
     if (codingPassedSignal === lastPassNonceRef.current) return;
     lastPassNonceRef.current = codingPassedSignal;
+    setStrictAlertOpen(false);
     if (elapsedRef.current > 0) {
       const updated = recordExerciseTimeSession(lessonId, {
         elapsedSeconds: elapsedRef.current,
@@ -149,6 +187,7 @@ export function ExerciseTimebox({
   }, [codingPassedSignal, lessonId, targetSeconds]);
 
   const adjustMinutes = (delta: number) => {
+    if (isLocked) return;
     setTargetMinutes((prev) => Math.max(5, Math.min(180, prev + delta)));
     strictTriggeredRef.current = false;
   };
@@ -165,7 +204,11 @@ export function ExerciseTimebox({
   return (
     <div
       data-testid="exercise-timebox"
-      className="relative flex flex-wrap items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px]"
+      className={`relative flex flex-wrap items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] transition ${
+        isLocked
+          ? 'border-[var(--accent-amber)]/55 bg-[var(--accent-amber-soft)]/35'
+          : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
+      }`}
     >
       <span
         data-testid="exercise-timer-display"
@@ -177,27 +220,37 @@ export function ExerciseTimebox({
               : 'text-[var(--text-primary)]'
         }`}
       >
-        {isOvertime
-          ? `+${formatTimerMMSS(remainingSeconds)}`
-          : formatTimerMMSS(remainingSeconds)}
+        {remainingSeconds < 0
+          ? `+${formatTimerMMSS(Math.abs(remainingSeconds))}`
+          : remainingLabel}
       </span>
 
       <div className="flex items-center gap-0.5">
         <button
           type="button"
           data-testid="exercise-timer-minus-btn"
-          title="Giảm 5 phút"
+          disabled={isLocked}
+          title={
+            isLocked
+              ? 'Không thể giảm giờ khi đang trong phiên kỷ luật'
+              : 'Giảm 5 phút'
+          }
           onClick={() => adjustMinutes(-5)}
-          className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
         >
           -5p
         </button>
         <button
           type="button"
           data-testid="exercise-timer-plus-btn"
-          title="Tăng 5 phút"
+          disabled={isLocked}
+          title={
+            isLocked
+              ? 'Không thể tăng giờ khi đang trong phiên kỷ luật'
+              : 'Tăng 5 phút'
+          }
           onClick={() => adjustMinutes(5)}
-          className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          className="rounded border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
         >
           +5p
         </button>
@@ -218,20 +271,26 @@ export function ExerciseTimebox({
       </button>
 
       <label
-        className="flex cursor-pointer items-center gap-1 text-[10px] text-[var(--text-secondary)]"
-        title="Bật chế độ Thi đấu: hết giờ sẽ phát chuông và hiện tổng kết nhanh"
+        className={`flex items-center gap-1 text-[10px] ${
+          isLocked
+            ? 'cursor-not-allowed text-[var(--accent-amber)] font-semibold'
+            : 'cursor-pointer text-[var(--text-secondary)]'
+        }`}
+        title="Bật chế độ Kỷ luật: khi đồng hồ đang chạy và bài chưa Pass 100%, khóa chuyển bài khác cho đến khi Pass hoặc hết giờ"
       >
         <input
           type="checkbox"
           data-testid="exercise-timer-strict-toggle"
+          disabled={isLocked}
           checked={strictMode}
           onChange={(e) => {
+            if (isLocked) return;
             setStrictMode(e.target.checked);
             strictTriggeredRef.current = false;
           }}
-          className="h-3 w-3 accent-[var(--accent-colab-solid)]"
+          className="h-3 w-3 accent-[var(--accent-colab-solid)] disabled:cursor-not-allowed"
         />
-        <span>Thi đấu</span>
+        <span>{isLocked ? '🔒 Đang khóa chuyển bài' : 'Khóa kỷ luật'}</span>
       </label>
 
       <label
@@ -262,31 +321,34 @@ export function ExerciseTimebox({
           data-testid="exercise-strict-summary-modal"
           role="dialog"
           aria-modal="true"
-          aria-label="Hết giờ bài tập (Chế độ Thi đấu)"
+          aria-label="Hết giờ bài tập (Chế độ Kỷ luật)"
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]"
         >
           <div className="w-full max-w-sm space-y-3 rounded-2xl border border-[var(--accent-colab)]/50 bg-[var(--bg-elevated)] p-5 text-xs shadow-2xl">
             <h3 className="text-sm font-bold text-[var(--accent-colab)]">
-              Hết thời gian quy định ({targetMinutes} phút)!
+              Đã hết thời gian quy định ({targetMinutes} phút)!
             </h3>
             <p className="leading-relaxed text-[var(--text-secondary)]">
-              Mốc thi đấu đã chạm 00:00. Bạn có thể xem lại các gợi ý đang mở hoặc bấm{' '}
-              <strong>Làm tiếp</strong> để tiếp tục hoàn thành bài học (đồng hồ sẽ chuyển sang đếm vượt giờ).
+              Đồng hồ đã chạm <strong>00:00</strong> và hệ thống đã{' '}
+              <strong>mở khóa chuyển bài</strong>. Bạn có thể chuyển sang bài khác
+              hoặc bấm <strong>Làm tiếp</strong> để hoàn thành bài hiện tại.
             </p>
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
+                data-testid="exercise-strict-stop-btn"
                 onClick={() => {
                   recordExerciseTimeSession(lessonId, {
                     elapsedSeconds,
                     didPass: false,
                     wentOvertime: true,
                   });
+                  sessionCommittedRef.current = true;
                   setStrictAlertOpen(false);
                 }}
-                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-[var(--text-secondary)]"
+                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
-                Dừng tại đây
+                Đóng &amp; mở khóa
               </button>
               <button
                 type="button"

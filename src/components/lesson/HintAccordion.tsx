@@ -1,3 +1,5 @@
+import { HintTextBlock } from '../common/RichMarkdown';
+
 export interface HintAccordionProps {
   hints: [string, string, string];
   unlockedLevel: number;
@@ -47,14 +49,12 @@ export function HintAccordion({
             <div
               key={idx}
               data-testid={`hint-level-${idx + 1}`}
-              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3"
+              className="space-y-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3"
             >
               <p className="text-xs font-semibold text-[var(--accent-colab)]">
                 {HINT_LABELS[idx]}
               </p>
-              <pre className="mt-1.5 font-sans text-xs leading-relaxed whitespace-pre-wrap text-[var(--text-primary)]">
-                {hintText}
-              </pre>
+              <HintTextBlock text={hintText} />
             </div>
           ))}
         </div>

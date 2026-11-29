@@ -111,7 +111,13 @@ export function useWorkspacePrefs() {
   }, []);
 
   const toggleFocusMode = useCallback(() => {
-    setFocusMode((prev) => !prev);
+    setFocusMode((prev) => {
+      const next = !prev;
+      if (next) {
+        setActiveDrawer(null);
+      }
+      return next;
+    });
   }, []);
 
   const toggleDrawer = useCallback((drawer: Exclude<RailDrawer, null>) => {

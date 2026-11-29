@@ -139,11 +139,11 @@ const FEATURE_GUIDES: FeatureGuideItem[] = [
   {
     id: 'feat-grader-vierror',
     tag: 'Chấm tự động & Sửa lỗi',
-    titleVi: 'Bộ chấm 3 tầng & Thẻ lỗi tiếng Việt (ViErrorCard)',
+    titleVi: 'Visual Challenge Canvas, Tự động Gợi ý & So sánh từng dòng (Diff)',
     summaryVi:
-      'Khi bấm Chấm bài, hệ thống kiểm tra cả cấu trúc cú pháp AST, kịch bản kiểm thử công khai/ẩn (tự động mô phỏng input() tiếng Việt) và góp ý chuẩn mã sạch PEP 8. Nếu gặp lỗi, ViErrorCard dịch 11 lỗi phổ biến thành 3 phần: Vị trí lỗi → Nguyên nhân → Gợi ý sửa.',
+      'Đề bài Tầng 3 hiển thị trực quan bằng Checklist động và Minh họa Vào ➔ Ra (I/O Preview). Khi bấm Chấm bài chưa đạt, thẻ Auto-Hint hiện ngay phía trên kèm Line-by-line Diff chỉ rõ từng ký tự lệch (khoảng trắng, hoa/thường, dấu câu), thẻ lỗi ViErrorCard và tự mở dần Gợi ý mức 1 → 2.',
     tipVi:
-      'Mẹo: Mở phần "Xem thông báo gốc từ Python 3.14" ở cuối thẻ lỗi để quen dần với traceback thực tế.',
+      'Mẹo: Khi thử từ 3 lần trở lên, bạn có nút mở Khung điền khuyết (...) để tự hoàn thiện mà không làm lộ đáp án trọn vẹn.',
   },
   {
     id: 'feat-vfs',
@@ -205,12 +205,12 @@ const FEATURE_GUIDES: FeatureGuideItem[] = [
   },
   {
     id: 'feat-notes-and-timers',
-    tag: 'Ghi chú & Tập trung',
-    titleVi: 'Sổ Ghi Chú 1 Chạm & Bộ Đôi Đồng Hồ (50/10 + Exercise Timebox)',
+    tag: 'Ghi chú & Kỷ luật',
+    titleVi: 'Sổ Ghi Chú 1 Chạm, Bộ Đôi Đồng Hồ & Khóa chuyển bài Kỷ luật',
     summaryVi:
-      'Lưu lỗi trực tiếp từ ViErrorCard với 1 cú bấm, quản lý toàn bộ ghi chú tại tab "Sổ tay cá nhân" và xuất ra .md. Kết hợp đồng hồ Nhịp Học Sâu (Alt+Shift+T) và Hẹn giờ bài tập (Alt+B) có chế độ Linh hoạt hoặc Thi đấu.',
+      'Lưu lỗi trực tiếp từ ViErrorCard với 1 cú bấm và xuất sổ tay ra .md. Khi bật Hẹn giờ bài tập (Alt+B) cùng tùy chọn "Khóa kỷ luật", hệ thống khóa chuyển sang bài khác cho đến khi bạn Pass 100% hoặc hết giờ 00:00 (trong lúc đó vẫn Chạy thử & Chấm bài thoải mái). Nhấn Esc hoặc Alt+F để thoát Focus Mode.',
     tipVi:
-      'Mẹo: Bạn có thể kéo thanh chia ngang giữa trình soạn mã và Terminal hoặc thu gọn Terminal để có nhiều dòng viết code hơn.',
+      'Mẹo: Hoàn thành bài đạt Pass 100% sẽ mở khóa chuyển bài tức thì kèm lưu kỷ lục thời gian giải.',
   },
 ];
 
