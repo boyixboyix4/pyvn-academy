@@ -69,6 +69,21 @@ export interface AstReviewTip {
   snippet: string;
 }
 
+export interface RubricDimensionScore {
+  id: 'correctness' | 'logic' | 'style' | 'ux';
+  labelVi: string;
+  score: number;
+  maxScore: number;
+  summaryVi: string;
+}
+
+export interface QualityRubricScore {
+  total: number;
+  maxTotal: number;
+  dimensions: RubricDimensionScore[];
+  actionableTipsVi: string[];
+}
+
 export interface AstReviewResult {
   ok: boolean;
   errorVi?: string | null;
@@ -79,6 +94,7 @@ export interface AstReviewResult {
   pythonicTips: AstReviewTip[];
   pep8Hints: AstReviewTip[];
   matchedTechniques: string[];
+  rubricScore?: QualityRubricScore;
 }
 
 export const PYODIDE_VERSION = '314.0.7';
@@ -132,6 +148,12 @@ export type MainToWorkerMessage =
       runId: number;
       userCode: string;
       solutionCode: string;
+      meta?: {
+        gradePassed?: boolean;
+        strictStdout?: boolean;
+        passedCount?: number;
+        totalCount?: number;
+      };
     };
 
 export type WorkerToMainMessage =

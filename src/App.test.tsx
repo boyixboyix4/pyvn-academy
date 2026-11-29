@@ -371,4 +371,31 @@ describe('App, Giao diện Google Colab, Code-Splitting, Sao lưu Đa lớp & Ph
     fireEvent.click(screen.getByTestId('nav-dashboard-btn'));
     expect(screen.queryByTestId('progress-dashboard')).not.toBeInTheDocument();
   });
+
+  it('mở chế độ Bài toán Tiến hóa với 3 chuỗi kinh điển, tài liệu phẳng KaTeX và không rò rỉ nhãn thừa', async () => {
+    render(<App />);
+    await screen.findByTestId('lesson-workspace');
+
+    fireEvent.click(screen.getByTestId('nav-evolution-btn'));
+    const evoWorkspace = await screen.findByTestId('evolution-workspace');
+    expect(evoWorkspace).toBeInTheDocument();
+    expect(screen.getByTestId('evo-chain-tab-evo-range-sum')).toBeInTheDocument();
+    expect(screen.getByTestId('evo-chain-tab-evo-two-sum')).toBeInTheDocument();
+    expect(screen.getByTestId('evo-chain-tab-evo-primes')).toBeInTheDocument();
+
+    const doc = screen.getByTestId('evolution-problem-doc');
+    expect(doc.textContent).toContain('Mô tả bài toán');
+    expect(doc.textContent).toContain('Đầu vào (Input)');
+    expect(doc.textContent).toContain('Đầu ra (Output)');
+    expect(doc.textContent).toContain('Ràng buộc (Constraints)');
+    expect(doc.textContent).toContain('Sample Test Case');
+    expect(doc.textContent).not.toContain('STDIN');
+    expect(doc.textContent).not.toContain('STDOUT MONG ĐỢI');
+    expect(doc.textContent).not.toContain('$');
+
+    // Chuyển sang Cấp 2 -> hiển thị "Vì sao cách cũ thất bại?" và giữ nguyên code Cấp 1 trong Editor
+    fireEvent.click(screen.getByTestId('evo-level-tab-2'));
+    expect(screen.getByTestId('evolution-why-old-failed')).toBeInTheDocument();
+    expect(screen.getByTestId('evolution-runtime-badge')).toBeInTheDocument();
+  });
 });

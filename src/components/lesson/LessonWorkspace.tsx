@@ -9,7 +9,13 @@ import type { LayoutMode } from '../../hooks/useWorkspacePrefs';
 import { usePythonRunner } from '../../hooks/usePythonRunner';
 import type { LessonSpec } from '../../types/lesson';
 import {
+  applyFastTrackForLessons,
+  evaluateFastTrackEligibility,
+  type FastTrackOffer,
+} from '../../utils/fastTrack';
+import {
   createDefaultProgress,
+  loadAllLessonProgress,
   loadLessonProgress,
   saveLessonProgress,
   type LessonProgress,
@@ -44,6 +50,7 @@ import { FileExplorer } from './FileExplorer';
 import { GuidedStepsPanel } from './GuidedStepsPanel';
 import { HintAccordion } from './HintAccordion';
 import { ParsonsPanel } from './ParsonsPanel';
+import { QualityScoreCard } from './QualityScoreCard';
 import { StepVisualizerPanel } from './StepVisualizerPanel';
 import { TestResultsPanel } from './TestResultsPanel';
 import { ViErrorCard } from './ViErrorCard';
@@ -68,6 +75,7 @@ export interface LessonWorkspaceProps {
   onCloseFilesDrawer: () => void;
   shortcutAction?: { type: LessonShortcutAction; nonce: number } | null;
   onNavigationLockChange?: (state: NavigationLockState) => void;
+  onJumpToLesson?: (lessonId: string) => void;
 }
 
 type LeftTierTab = 'concept' | 'parsons' | 'challenge';
@@ -88,6 +96,7 @@ export function LessonWorkspace({
   onCloseFilesDrawer,
   shortcutAction,
   onNavigationLockChange,
+  onJumpToLesson,
 }: LessonWorkspaceProps) {
   const [progress, setProgress] = useState<LessonProgress>(() =>
     loadLessonProgress(lesson.id, lesson.codingChallenge.starterFiles),
@@ -137,8 +146,13 @@ export function LessonWorkspace({
     stepId: string;
     grade: GradeResult;
   } | null>(null);
+  const [fastTrackOffer, setFastTrackOffer] = useState<FastTrackOffer | null>(
+    null,
+  );
 
   const lastAudioSignatureRef = useRef<string>('');
+  const dismissedFastTrackModulesRef = useRef<Record<string, boolean>>({});
+  const gradeAttemptCountRef = useRef<number>(0);
   const splitContainerRef = useRef<HTMLDivElement | null>(null);
   const editorDragStartRef = useRef<{
     startY: number;
@@ -232,6 +246,8 @@ export function LessonWorkspace({
     setRefactorHistory(loadLessonRefactorHistory(lesson.id));
     setFailCount(0);
     setPassBannerVisible(false);
+    setFastTrackOffer(null);
+    gradeAttemptCountRef.current = 0;
     typedThisLessonRef.current = false;
     lastTrackedGradeRef.current = null;
     lastHandledFailGradeRef.current = null;
@@ -329,8 +345,25 @@ export function LessonWorkspace({
       return;
     }
     lastTrackedGradeRef.current = grade;
-    if (!progress.codingPassed) {
-      setProgress((prev) => ({ ...prev, codingPassed: true }));
+    const isFirstTryClean =
+      !progress.codingPassed &&
+      gradeAttemptCountRef.current <= 1 &&
+      failCount === 0 &&
+      progress.unlockedHintLevel === 0;
+
+    const updatedProgress: LessonProgress = {
+      ...progress,
+      codingPassed: true,
+      fastTracked: false,
+      firstTryCleanPass: Boolean(progress.firstTryCleanPass || isFirstTryClean),
+    };
+
+    if (
+      !progress.codingPassed ||
+      progress.fastTracked ||
+      (!progress.firstTryCleanPass && isFirstTryClean)
+    ) {
+      setProgress(updatedProgress);
     }
     setPassBannerVisible(true);
     const updatedHistory = recordFirstPassOrRefactor(
@@ -341,16 +374,49 @@ export function LessonWorkspace({
     );
     setRefactorHistory(updatedHistory);
     setCodingPassedNonce((prev) => prev + 1);
-    runner.reviewCode(mainPyCode, lesson.codingChallenge.solutionCode);
+    runner.reviewCode(mainPyCode, lesson.codingChallenge.solutionCode, {
+      gradePassed: true,
+      strictStdout: true,
+      passedCount: grade.passedCount,
+      totalCount: grade.totalCount,
+    });
+
+    const latestMap = {
+      ...loadAllLessonProgress(),
+      [lesson.id]: updatedProgress,
+    };
+    const offer = evaluateFastTrackEligibility(lesson.id, latestMap);
+    if (
+      offer.eligible &&
+      !dismissedFastTrackModulesRef.current[offer.moduleId]
+    ) {
+      setFastTrackOffer(offer);
+    }
   }, [
+    failCount,
     guidedSteps.length,
     lesson.codingChallenge,
     lesson.id,
     mainPyCode,
-    progress.codingPassed,
-    progress.savedFiles,
+    progress,
     runner,
   ]);
+
+  // Persist highest 4-dimension quality score achieved for this lesson
+  useEffect(() => {
+    const score = runner.reviewResult?.rubricScore?.total;
+    if (typeof score !== 'number' || !progress.codingPassed) return;
+    if (typeof progress.bestScore === 'number' && score <= progress.bestScore) {
+      return;
+    }
+    setProgress((prev) => ({
+      ...prev,
+      bestScore:
+        typeof prev.bestScore === 'number'
+          ? Math.max(prev.bestScore, score)
+          : score,
+    }));
+  }, [progress.bestScore, progress.codingPassed, runner.reviewResult?.rubricScore]);
 
   // Handle click-to-run / core shortcut actions dispatched from App.tsx, GuideHub or ShortcutsModal
   useEffect(() => {
@@ -566,7 +632,12 @@ export function LessonWorkspace({
   };
 
   const handleOpenCodeDiff = () => {
-    runner.reviewCode(mainPyCode, lesson.codingChallenge.solutionCode);
+    runner.reviewCode(mainPyCode, lesson.codingChallenge.solutionCode, {
+      gradePassed: progress.codingPassed,
+      strictStdout: true,
+      passedCount: runner.gradeResult?.passedCount,
+      totalCount: runner.gradeResult?.totalCount,
+    });
     setDiffModalOpen(true);
   };
 
@@ -694,8 +765,24 @@ export function LessonWorkspace({
       gradeCurrentGuidedStep();
       return;
     }
+    gradeAttemptCountRef.current += 1;
     pendingGradeTargetRef.current = { kind: 'full' };
     runner.gradeCode(mainPyCode, lesson.codingChallenge, progress.savedFiles);
+  };
+
+  const handleAcceptFastTrack = () => {
+    if (!fastTrackOffer?.eligible || !fastTrackOffer.targetLesson) return;
+    applyFastTrackForLessons(fastTrackOffer.skippedLessons.map((l) => l.id));
+    const targetId = fastTrackOffer.targetLesson.id;
+    setFastTrackOffer(null);
+    onJumpToLesson?.(targetId);
+  };
+
+  const handleDismissFastTrack = () => {
+    if (fastTrackOffer?.moduleId) {
+      dismissedFastTrackModulesRef.current[fastTrackOffer.moduleId] = true;
+    }
+    setFastTrackOffer(null);
   };
 
   const handleSwitchChallengeMode = (nextMode: 'guided' | 'full') => {
@@ -926,6 +1013,83 @@ export function LessonWorkspace({
     </div>
   );
 
+  const postPassFeedbackBlock = (
+    <>
+      {passBannerVisible && progress.codingPassed && (
+        <div
+          data-testid="lesson-pass-celebration"
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent-success)]/55 bg-[var(--accent-success-soft)] px-4 py-2.5 text-xs text-[var(--text-primary)]"
+        >
+          <span>
+            🎉{' '}
+            <strong className="text-[var(--accent-success)]">
+              Chúc mừng bạn đã Pass 100%!
+            </strong>{' '}
+            Đã ghi nhận tiến độ hoàn thành và mở khóa chuyển sang bài tiếp theo.
+          </span>
+          <button
+            type="button"
+            onClick={handleOpenCodeDiff}
+            className="rounded-md bg-[var(--accent-colab-solid)] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:opacity-90"
+          >
+            So sánh lời giải
+          </button>
+        </div>
+      )}
+
+      {progress.codingPassed &&
+        (runner.isReviewing || runner.reviewResult?.rubricScore) && (
+          <QualityScoreCard
+            rubricScore={runner.reviewResult?.rubricScore ?? null}
+            bestScore={progress.bestScore}
+            isReviewing={runner.isReviewing}
+            onOpenCodeDiff={handleOpenCodeDiff}
+          />
+        )}
+
+      {fastTrackOffer?.eligible && fastTrackOffer.targetLesson && (
+        <div
+          data-testid="fast-track-banner"
+          role="region"
+          aria-label="Gợi ý Thoát nhanh Fast-Track"
+          className="flex flex-col gap-3 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary-soft)]/55 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="space-y-0.5">
+            <p className="font-semibold text-[var(--text-primary)]">
+              ⚡ Bạn đã nắm chắc phần cơ bản của học phần này ({fastTrackOffer.streak} bài liên tiếp Pass ngay lần đầu)!
+            </p>
+            <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              Muốn nhảy thẳng sang{' '}
+              <strong className="text-[var(--text-primary)]">
+                {fastTrackOffer.targetLesson.titleVi}
+              </strong>{' '}
+              không? ({fastTrackOffer.skippedLessons.length} bài cơ bản còn lại sẽ được đánh dấu nhảy cấp và bạn vẫn có thể quay lại làm bất cứ lúc nào.)
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              data-testid="fast-track-dismiss-btn"
+              onClick={handleDismissFastTrack}
+              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
+            >
+              Học tuần tự
+            </button>
+            <button
+              type="button"
+              data-testid="fast-track-accept-btn"
+              onClick={handleAcceptFastTrack}
+              className="rounded-lg bg-[var(--accent-primary-solid)] px-3 py-1.5 text-[11px] font-semibold text-white transition hover:opacity-90"
+            >
+              Nhảy cấp ngay →
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
   const tierContentBlock = (
     <div className="pt-4">
       {activeTier === 'concept' && (
@@ -1018,25 +1182,7 @@ export function LessonWorkspace({
                 onSwitchToFullMode={() => handleSwitchChallengeMode('full')}
               />
 
-              {passBannerVisible && progress.codingPassed && (
-                <div
-                  data-testid="lesson-pass-celebration"
-                  role="status"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent-success)]/55 bg-[var(--accent-success-soft)] px-4 py-2.5 text-xs text-[var(--text-primary)]"
-                >
-                  <span>
-                    🎉 <strong className="text-[var(--accent-success)]">Chúc mừng bạn đã Pass 100%!</strong>{' '}
-                    Đã ghi nhận tiến độ hoàn thành và mở khóa chuyển sang bài tiếp theo.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleOpenCodeDiff}
-                    className="rounded-md bg-[var(--accent-colab-solid)] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:opacity-90"
-                  >
-                    So sánh lời giải
-                  </button>
-                </div>
-              )}
+              {postPassFeedbackBlock}
             </>
           ) : (
             <>
@@ -1045,25 +1191,7 @@ export function LessonWorkspace({
                 gradeResult={runner.gradeResult}
               />
 
-              {passBannerVisible && progress.codingPassed && (
-                <div
-                  data-testid="lesson-pass-celebration"
-                  role="status"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent-success)]/55 bg-[var(--accent-success-soft)] px-4 py-2.5 text-xs text-[var(--text-primary)]"
-                >
-                  <span>
-                    🎉 <strong className="text-[var(--accent-success)]">Chúc mừng bạn đã Pass 100%!</strong>{' '}
-                    Đã ghi nhận tiến độ hoàn thành và mở khóa chuyển sang bài tiếp theo.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleOpenCodeDiff}
-                    className="rounded-md bg-[var(--accent-colab-solid)] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:opacity-90"
-                  >
-                    So sánh lời giải
-                  </button>
-                </div>
-              )}
+              {postPassFeedbackBlock}
 
               {runner.gradeResult && !runner.gradeResult.passed && !runner.isGrading && (
                 <AutoHintFailCard

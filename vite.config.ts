@@ -53,6 +53,9 @@ export default defineConfig({
           if (/\/node_modules\/katex\//.test(normalized)) {
             return 'katex';
           }
+          if (/\/src\/content\/evolution\//.test(normalized)) {
+            return 'evolution-content';
+          }
           return undefined;
         },
       },

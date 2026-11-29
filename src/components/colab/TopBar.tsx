@@ -11,7 +11,7 @@ import {
 } from '../../utils/serviceWorker';
 import { FocusSessionTimer } from '../timers/FocusSessionTimer';
 
-export type AppView = 'lesson' | 'dashboard' | 'playground' | 'guide';
+export type AppView = 'lesson' | 'dashboard' | 'evolution' | 'playground' | 'guide';
 
 export interface TopBarProps {
   view: AppView;
@@ -171,6 +171,27 @@ export function TopBar({
               {navigationLocked && view === 'lesson' ? '🔒 ' : ''}Tổng quan tiến độ
             </span>
             <span className="sm:hidden">Tiến độ</span>
+          </button>
+          <button
+            type="button"
+            data-testid="nav-evolution-btn"
+            aria-disabled={navigationLocked && view !== 'evolution'}
+            title={
+              navigationLocked
+                ? `Đang khóa chuyển bài (còn ${navigationLockLabel})`
+                : 'Bài toán Tiến hóa (1 Đề — Nhiều Cấp Độ)'
+            }
+            onClick={() => onSelectView('evolution')}
+            className={`whitespace-nowrap rounded-md px-1.5 py-1 font-medium transition sm:px-2.5 ${
+              view === 'evolution'
+                ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
+                : navigationLocked
+                  ? 'cursor-not-allowed text-[var(--text-muted)] opacity-60'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <span className="hidden sm:inline">Tiến hóa</span>
+            <span className="sm:hidden">T.hóa</span>
           </button>
           <button
             type="button"

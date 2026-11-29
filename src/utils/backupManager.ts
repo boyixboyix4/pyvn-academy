@@ -1,5 +1,12 @@
 import { z } from 'zod';
 import {
+  createDefaultEvolutionProgress,
+  EvolutionProgressStateSchema,
+  loadEvolutionProgress,
+  mergeEvolutionProgressStates,
+  saveEvolutionProgress,
+} from './evolutionStore';
+import {
   loadAllLessonProgress,
   replaceAllLessonProgress,
   type LessonProgress,
@@ -41,6 +48,11 @@ export const LessonProgressSchema = z.object({
   codingPassed: z.boolean(),
   unlockedHintLevel: z.number().int().min(0).max(3),
   savedFiles: z.record(z.string(), z.string()),
+  completedGuidedSteps: z.array(z.string()).optional(),
+  challengeMode: z.enum(['guided', 'full']).optional(),
+  fastTracked: z.boolean().optional(),
+  firstTryCleanPass: z.boolean().optional(),
+  bestScore: z.number().min(0).max(10).optional(),
   updatedAt: z.string(),
 });
 
@@ -96,6 +108,9 @@ export const BackupPayloadSchema = z.object({
   refactorHistoryByLesson: z
     .record(z.string(), LessonRefactorHistorySchema)
     .default({}),
+  evolutionProgress: EvolutionProgressStateSchema.optional().default(
+    createDefaultEvolutionProgress,
+  ),
   reviewQueue: z.array(z.unknown()).default([]),
 });
 
@@ -417,6 +432,7 @@ export async function buildBackupPayload(): Promise<BackupPayload> {
   const notesByLesson = loadAllLessonNotes();
   const timeStatsByLesson = loadAllTimeStats();
   const refactorHistoryByLesson = loadAllRefactorHistories();
+  const evolutionProgress = loadEvolutionProgress();
 
   return {
     schemaVersion: 1,
@@ -428,6 +444,7 @@ export async function buildBackupPayload(): Promise<BackupPayload> {
     notesByLesson,
     timeStatsByLesson,
     refactorHistoryByLesson,
+    evolutionProgress,
     reviewQueue: [],
   };
 }
@@ -517,17 +534,39 @@ export function mergeLessonProgressMaps(
             ? { ...inc.savedFiles }
             : { ...loc.savedFiles };
 
+    const combinedCodingPassed = loc.codingPassed || inc.codingPassed;
+    const mergedBestScore =
+      typeof loc.bestScore === 'number' && typeof inc.bestScore === 'number'
+        ? Math.max(loc.bestScore, inc.bestScore)
+        : (loc.bestScore ?? inc.bestScore);
+    const mergedGuidedSteps = Array.from(
+      new Set([
+        ...(loc.completedGuidedSteps ?? []),
+        ...(inc.completedGuidedSteps ?? []),
+      ]),
+    );
+
     merged[lessonId] = {
       lessonId,
       predictPassed: loc.predictPassed || inc.predictPassed,
       parsonsPassed: loc.parsonsPassed || inc.parsonsPassed,
-      codingPassed: loc.codingPassed || inc.codingPassed,
+      codingPassed: combinedCodingPassed,
       unlockedHintLevel: Math.max(
         loc.unlockedHintLevel,
         inc.unlockedHintLevel,
       ),
       savedFiles:
         Object.keys(chosenFiles).length > 0 ? chosenFiles : { ...loc.savedFiles },
+      completedGuidedSteps:
+        mergedGuidedSteps.length > 0 ? mergedGuidedSteps : undefined,
+      challengeMode: incomingIsNewer
+        ? (inc.challengeMode ?? loc.challengeMode)
+        : (loc.challengeMode ?? inc.challengeMode),
+      firstTryCleanPass: Boolean(loc.firstTryCleanPass || inc.firstTryCleanPass),
+      fastTracked: combinedCodingPassed
+        ? false
+        : Boolean(loc.fastTracked || inc.fastTracked),
+      bestScore: mergedBestScore,
       updatedAt: incomingIsNewer ? inc.updatedAt : loc.updatedAt,
     };
   }
@@ -677,6 +716,9 @@ export async function applyBackupPayload(
     replaceAllLessonNotes(cleanNotes);
     replaceAllTimeStats(payload.timeStatsByLesson ?? {});
     replaceAllRefactorHistories(payload.refactorHistoryByLesson ?? {});
+    saveEvolutionProgress(
+      payload.evolutionProgress ?? createDefaultEvolutionProgress(),
+    );
   } else {
     replaceAllLessonNotes(
       mergeNotesMaps(loadAllLessonNotes(), payload.notesByLesson ?? {}),
@@ -688,6 +730,12 @@ export async function applyBackupPayload(
       mergeRefactorHistoryMaps(
         loadAllRefactorHistories(),
         payload.refactorHistoryByLesson ?? {},
+      ),
+    );
+    saveEvolutionProgress(
+      mergeEvolutionProgressStates(
+        loadEvolutionProgress(),
+        payload.evolutionProgress ?? createDefaultEvolutionProgress(),
       ),
     );
   }

@@ -7,6 +7,9 @@ export interface LessonProgress {
   savedFiles: Record<string, string>;
   completedGuidedSteps?: string[];
   challengeMode?: 'guided' | 'full';
+  fastTracked?: boolean;
+  firstTryCleanPass?: boolean;
+  bestScore?: number;
   updatedAt: string;
 }
 

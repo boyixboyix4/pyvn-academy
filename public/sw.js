@@ -1,8 +1,8 @@
 /* PyVN Academy Service Worker — Offline PWA App Shell + Pyodide 314.0.7 Cache + COOP/COEP Safe */
 
 const PYODIDE_VERSION = '314.0.7';
-const CACHE_NAME = `pyvn-pyodide-v${PYODIDE_VERSION}-r13`;
-const APP_SHELL_CACHE = 'pyvn-app-shell-v10';
+const CACHE_NAME = `pyvn-pyodide-v${PYODIDE_VERSION}-r14`;
+const APP_SHELL_CACHE = 'pyvn-app-shell-v11';
 const PYODIDE_BASE_URL = `https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/`;
 
 const PYODIDE_CORE_FILES = [

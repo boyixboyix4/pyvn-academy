@@ -242,4 +242,67 @@ describe('backupManager — Hệ thống sao lưu & đồng bộ đa lớp', () 
       loadAllRefactorHistories()['m01-l01-intro-print']?.firstPass?.sloc,
     ).toBe(1);
   });
+
+  it('bảo toàn fastTracked, bestScore và evolutionProgress khi xuất/nhập Smart Merge', async () => {
+    window.localStorage.setItem(
+      'pyvn_academy_progress_v1',
+      JSON.stringify({
+        'm03-l03-format-specifiers': {
+          lessonId: 'm03-l03-format-specifiers',
+          predictPassed: false,
+          parsonsPassed: false,
+          codingPassed: false,
+          unlockedHintLevel: 0,
+          savedFiles: {},
+          fastTracked: true,
+          updatedAt: '2026-11-29T10:00:00.000Z',
+        },
+        'm01-l01-intro-print': {
+          lessonId: 'm01-l01-intro-print',
+          predictPassed: true,
+          parsonsPassed: true,
+          codingPassed: true,
+          unlockedHintLevel: 0,
+          savedFiles: { 'main.py': 'print("a")' },
+          firstTryCleanPass: true,
+          bestScore: 9.5,
+          updatedAt: '2026-11-29T10:00:00.000Z',
+        },
+      }),
+    );
+    window.localStorage.setItem(
+      'pyvn_academy_evolution_v1',
+      JSON.stringify({
+        passedLevels: {
+          'evo-range-sum-lv1': {
+            passed: true,
+            bestRuntimeMs: 14,
+            passedAt: '2026-11-29T10:00:00.000Z',
+          },
+        },
+        savedCodeByChain: { 'evo-range-sum': 'print(18)' },
+        activeLevelByChain: { 'evo-range-sum': 1 },
+      }),
+    );
+
+    const exported = await buildBackupPayload();
+    const rawJson = serializeBackupPayload(exported);
+    window.localStorage.clear();
+
+    const parsed = parseAndValidateBackupJson(rawJson);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+
+    await applyBackupPayload(parsed.payload, 'merge');
+    const restoredProgress = JSON.parse(
+      window.localStorage.getItem('pyvn_academy_progress_v1') ?? '{}',
+    ) as Record<string, { fastTracked?: boolean; bestScore?: number }>;
+    expect(restoredProgress['m03-l03-format-specifiers']?.fastTracked).toBe(true);
+    expect(restoredProgress['m01-l01-intro-print']?.bestScore).toBe(9.5);
+
+    const restoredEvo = JSON.parse(
+      window.localStorage.getItem('pyvn_academy_evolution_v1') ?? '{}',
+    ) as { passedLevels?: Record<string, { bestRuntimeMs?: number }> };
+    expect(restoredEvo.passedLevels?.['evo-range-sum-lv1']?.bestRuntimeMs).toBe(14);
+  });
 });

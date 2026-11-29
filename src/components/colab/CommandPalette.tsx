@@ -161,6 +161,16 @@ export function CommandPalette({
         },
       },
       {
+        id: 'cmd-evolution',
+        group: 'Lệnh nhanh',
+        label: 'Mở Chế độ Bài toán Tiến hóa (1 Đề — Nhiều Cấp Độ)',
+        subtitle: 'Luyện tối ưu thuật toán qua 3 chuỗi Tổng đoạn, Two Sum, Số nguyên tố',
+        run: () => {
+          onClose();
+          onSelectView('evolution');
+        },
+      },
+      {
         id: 'cmd-outline',
         group: 'Lệnh nhanh',
         label: 'Mở Mục lục 11 học phần (M1..M11)',

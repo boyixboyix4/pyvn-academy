@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { BackupSyncModal } from './components/BackupSyncModal';
 import { GuideHub } from './components/GuideHub';
 import { Playground } from './components/Playground';
@@ -11,6 +11,11 @@ import { ScratchpadDrawer } from './components/colab/ScratchpadDrawer';
 import { TopBar, type AppView } from './components/colab/TopBar';
 import { LessonNotesDrawer } from './components/lesson/LessonNotesDrawer';
 import { LessonWorkspace } from './components/lesson/LessonWorkspace';
+const LazyEvolutionWorkspace = lazy(() =>
+  import('./components/evolution/EvolutionWorkspace').then((mod) => ({
+    default: mod.EvolutionWorkspace,
+  })),
+);
 import type { NavigationLockState } from './components/timers/ExerciseTimebox';
 import { FocusSessionTimer } from './components/timers/FocusSessionTimer';
 import {
@@ -442,6 +447,7 @@ export function App() {
                 onCloseFilesDrawer={closeDrawer}
                 shortcutAction={lessonActionSignal}
                 onNavigationLockChange={handleNavigationLockChange}
+                onJumpToLesson={handleSelectLesson}
               />
             ) : (
               <div
@@ -480,6 +486,16 @@ export function App() {
                 onTabChange={setDashboardTab}
               />
             </div>
+          ) : view === 'evolution' ? (
+            <Suspense
+              fallback={
+                <div className="p-6 text-xs text-[var(--text-secondary)]">
+                  Đang tải chế độ Bài toán Tiến hóa...
+                </div>
+              }
+            >
+              <LazyEvolutionWorkspace theme={theme} />
+            </Suspense>
           ) : view === 'playground' ? (
             <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
               <Playground theme={theme} />

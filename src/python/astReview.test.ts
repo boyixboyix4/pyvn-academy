@@ -125,5 +125,39 @@ if flag == True and x == None:
     const syntaxErr = runAstReview('if True\n    print(1)', 'print(1)');
     expect(syntaxErr.ok).toBe(false);
     expect(syntaxErr.errorVi).toContain('cú pháp');
+    expect(syntaxErr.rubricScore?.total).toBe(0);
+  });
+
+  it('chấm Bảng Điểm 4 Chiều (4 + 3 + 2 + 1 = 10) phân biệt code chuẩn 10/10 và gợi ý sửa cụ thể', () => {
+    const cleanCode = `ten_mon = "Cơm tấm"
+gia = 45000
+print(f"{ten_mon}: {gia}")
+`;
+    const cleanSol = `ten_mon = "Phở"
+gia = 50000
+print(f"{ten_mon}: {gia}")
+`;
+    const cleanRes = runAstReview(cleanCode, cleanSol);
+    expect(cleanRes.ok).toBe(true);
+    expect(cleanRes.rubricScore).toBeDefined();
+    expect(cleanRes.rubricScore?.total).toBe(10);
+    expect(cleanRes.rubricScore?.dimensions).toHaveLength(4);
+    expect(cleanRes.rubricScore?.actionableTipsVi).toEqual([]);
+
+    const messyCode = `tenMon = "Cơm tấm"
+if True:
+    print("Ket qua: " + str(tenMon))
+`;
+    const messyRes = runAstReview(messyCode, cleanSol);
+    expect(messyRes.rubricScore).toBeDefined();
+    expect(messyRes.rubricScore!.total).toBeLessThan(10);
+    expect(
+      messyRes.rubricScore!.dimensions.find((d) => d.id === 'correctness')?.score,
+    ).toBe(4);
+    expect(
+      messyRes.rubricScore!.dimensions.find((d) => d.id === 'ux')?.score,
+    ).toBe(1);
+    expect(messyRes.rubricScore!.actionableTipsVi.length).toBeGreaterThanOrEqual(1);
+    expect(messyRes.rubricScore!.actionableTipsVi.length).toBeLessThanOrEqual(3);
   });
 });

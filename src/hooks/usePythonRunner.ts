@@ -55,7 +55,16 @@ export interface PythonRunnerState {
     stdinLines?: string[],
     maxSteps?: number,
   ) => void;
-  reviewCode: (userCode: string, solutionCode: string) => void;
+  reviewCode: (
+    userCode: string,
+    solutionCode: string,
+    meta?: {
+      gradePassed?: boolean;
+      strictStdout?: boolean;
+      passedCount?: number;
+      totalCount?: number;
+    },
+  ) => void;
   submitStdin: (line: string) => void;
   stopExecution: () => void;
   restartWorker: () => void;
@@ -478,7 +487,16 @@ export function usePythonRunner(): PythonRunnerState {
   );
 
   const reviewCode = useCallback(
-    (userCode: string, solutionCode: string) => {
+    (
+      userCode: string,
+      solutionCode: string,
+      meta?: {
+        gradePassed?: boolean;
+        strictStdout?: boolean;
+        passedCount?: number;
+        totalCount?: number;
+      },
+    ) => {
       if (!workerRef.current || status !== 'ready') {
         return;
       }
@@ -490,6 +508,7 @@ export function usePythonRunner(): PythonRunnerState {
         runId: nextReviewId,
         userCode,
         solutionCode,
+        meta,
       };
       workerRef.current.postMessage(reviewMessage);
     },

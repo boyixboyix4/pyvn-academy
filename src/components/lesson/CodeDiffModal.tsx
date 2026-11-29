@@ -9,6 +9,7 @@ import { basicSetup, EditorView } from 'codemirror';
 import type { ThemeMode } from '../../hooks/useTheme';
 import type { LessonRefactorHistory } from '../../utils/studyDataStore';
 import type { AstReviewResult, AstReviewTip } from '../../workers/protocol';
+import { QualityScoreCard } from './QualityScoreCard';
 
 export interface CodeDiffModalProps {
   isOpen: boolean;
@@ -246,6 +247,17 @@ export function CodeDiffModal({
 
         {/* Body */}
         <div className="flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+          {/* 4D Rubric Quality Score */}
+          {(isReviewing || reviewResult?.rubricScore) && (
+            <div data-testid="diff-rubric-summary">
+              <QualityScoreCard
+                rubricScore={reviewResult?.rubricScore ?? null}
+                isReviewing={isReviewing}
+                compact
+              />
+            </div>
+          )}
+
           {/* AST Metrics + Refactor History */}
           <div className="grid gap-3 lg:grid-cols-4">
             <div

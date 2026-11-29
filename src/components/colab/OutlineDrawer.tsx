@@ -126,6 +126,11 @@ export function OutlineDrawer({
             const completedCount = mod.lessons.filter(
               (l) => progressMap[l.id]?.codingPassed === true,
             ).length;
+            const fastTrackedCount = mod.lessons.filter(
+              (l) =>
+                progressMap[l.id]?.codingPassed !== true &&
+                progressMap[l.id]?.fastTracked === true,
+            ).length;
             const percent =
               mod.lessons.length > 0
                 ? Math.round((completedCount / mod.lessons.length) * 100)
@@ -170,6 +175,7 @@ export function OutlineDrawer({
                     </span>
                     <span className="shrink-0 font-mono text-[10px] text-[var(--text-secondary)]">
                       {completedCount}/{mod.lessons.length}
+                      {fastTrackedCount > 0 ? ` · ⚡${fastTrackedCount}` : ''}
                     </span>
                   </div>
                   <div className="h-1 w-full overflow-hidden rounded-full bg-[var(--bg-inset)]">
@@ -185,8 +191,9 @@ export function OutlineDrawer({
                     {matchingLessons.map((item) => {
                       const isProject = /-p\d{2}-/.test(item.id);
                       const isActive = item.id === activeLessonId;
-                      const isDone =
-                        progressMap[item.id]?.codingPassed === true;
+                      const prog = progressMap[item.id];
+                      const isDone = prog?.codingPassed === true;
+                      const isFastTracked = !isDone && prog?.fastTracked === true;
 
                       return (
                         <button
@@ -217,14 +224,33 @@ export function OutlineDrawer({
                           <span className="min-w-0 flex-1 truncate">
                             {item.titleVi}
                           </span>
-                          {isDone && (
+                          {typeof prog?.bestScore === 'number' && isDone && (
+                            <span
+                              title="Điểm chất lượng code cao nhất"
+                              className="shrink-0 rounded bg-[var(--inline-code-bg)] px-1 py-0.2 font-mono text-[10px] text-[var(--text-secondary)]"
+                            >
+                              {Number.isInteger(prog.bestScore)
+                                ? prog.bestScore.toFixed(0)
+                                : prog.bestScore.toFixed(1)}
+                            </span>
+                          )}
+                          {isDone ? (
                             <span
                               aria-label="Đã hoàn thành"
                               className="shrink-0 text-[11px] text-[var(--accent-success)]"
                             >
                               ✔
                             </span>
-                          )}
+                          ) : isFastTracked ? (
+                            <span
+                              data-testid={`lesson-fast-tracked-${item.id}`}
+                              aria-label="Đã nhảy cấp (có thể quay lại làm)"
+                              title="Đã nhảy cấp (Fast-Track) — có thể quay lại làm bất cứ lúc nào"
+                              className="shrink-0 rounded bg-[var(--accent-primary-soft)] px-1 py-0.2 text-[10px] font-semibold text-[var(--accent-primary)]"
+                            >
+                              ⚡
+                            </span>
+                          ) : null}
                         </button>
                       );
                     })}

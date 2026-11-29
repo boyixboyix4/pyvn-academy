@@ -58,11 +58,21 @@ function getModuleStats(
   const completed = mod.lessons.filter(
     (lesson) => progressMap[lesson.id]?.codingPassed === true,
   ).length;
+  const fastTracked = mod.lessons.filter(
+    (lesson) =>
+      progressMap[lesson.id]?.codingPassed !== true &&
+      progressMap[lesson.id]?.fastTracked === true,
+  ).length;
   const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
   const nextLesson =
+    mod.lessons.find(
+      (lesson) =>
+        !progressMap[lesson.id]?.codingPassed &&
+        !progressMap[lesson.id]?.fastTracked,
+    ) ??
     mod.lessons.find((lesson) => !progressMap[lesson.id]?.codingPassed) ??
     mod.lessons[0];
-  return { total, completed, percent, nextLesson };
+  return { total, completed, fastTracked, percent, nextLesson };
 }
 
 export function ProgressDashboard({
@@ -120,6 +130,8 @@ export function ProgressDashboard({
     extensionModules,
     coreTotalUnits,
     coreCompletedUnits,
+    coreFastTrackedUnits,
+    avgBestScore,
     corePercent,
     coreProjectBadges,
     extensionProjectBadges,
@@ -135,6 +147,21 @@ export function ProgressDashboard({
     const coreDone = coreLessons.filter(
       (l) => progressMap[l.id]?.codingPassed === true,
     ).length;
+    const coreFastTracked = coreLessons.filter(
+      (l) =>
+        progressMap[l.id]?.codingPassed !== true &&
+        progressMap[l.id]?.fastTracked === true,
+    ).length;
+    const scoredValues = Object.values(progressMap)
+      .map((p) => p.bestScore)
+      .filter((s): s is number => typeof s === 'number');
+    const avgBestScore =
+      scoredValues.length > 0
+        ? Math.round(
+            (scoredValues.reduce((sum, s) => sum + s, 0) / scoredValues.length) *
+              10,
+          ) / 10
+        : null;
     const pct =
       coreLessons.length > 0
         ? Math.round((coreDone / coreLessons.length) * 100)
@@ -173,6 +200,8 @@ export function ProgressDashboard({
       extensionModules: extMods,
       coreTotalUnits: coreLessons.length,
       coreCompletedUnits: coreDone,
+      coreFastTrackedUnits: coreFastTracked,
+      avgBestScore,
       corePercent: pct,
       coreProjectBadges: coreMods.flatMap((m) => mapBadge(m, true)),
       extensionProjectBadges: extMods.flatMap((m) => mapBadge(m, false)),
@@ -334,6 +363,13 @@ export function ProgressDashboard({
                 style={{ width: `${corePercent}%` }}
               />
             </div>
+            {(coreFastTrackedUnits > 0 || avgBestScore !== null) && (
+              <p className="mt-2 text-[11px] text-[var(--text-secondary)]">
+                {coreFastTrackedUnits > 0 ? `⚡ ${coreFastTrackedUnits} bài nhảy cấp` : ''}
+                {coreFastTrackedUnits > 0 && avgBestScore !== null ? ' · ' : ''}
+                {avgBestScore !== null ? `Điểm TB: ${avgBestScore}/10` : ''}
+              </p>
+            )}
           </div>
 
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-4">
@@ -452,6 +488,14 @@ export function ProgressDashboard({
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="text-[var(--text-secondary)]">
                     Hoàn thành {stats.completed}/{stats.total} bài &amp; dự án
+                    {stats.fastTracked > 0 && (
+                      <span
+                        data-testid={`dashboard-fast-tracked-${mod.id}`}
+                        className="ml-1.5 rounded bg-[var(--accent-primary-soft)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent-primary)]"
+                      >
+                        ⚡ {stats.fastTracked} nhảy cấp
+                      </span>
+                    )}
                   </span>
                   {stats.nextLesson && (
                     <button

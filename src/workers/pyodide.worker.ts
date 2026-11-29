@@ -685,14 +685,20 @@ function handleReview(
     const payload = JSON.stringify({
       userCode: msg.userCode,
       solutionCode: msg.solutionCode,
+      meta: msg.meta ?? {},
     });
     pyodide.globals.set('_pyvn_review_payload', payload);
     const rawResult = String(
       pyodide.runPython(`
 _rp = _json.loads(_pyvn_review_payload)
+_rm = _rp.get("meta") or {}
 _rres = _ast_review.review_code_pythonic(
     user_source=_rp["userCode"],
     solution_source=_rp["solutionCode"],
+    grade_passed=_rm.get("gradePassed", True),
+    strict_stdout=_rm.get("strictStdout", True),
+    passed_count=_rm.get("passedCount"),
+    total_count=_rm.get("totalCount"),
 )
 _json.dumps(_rres, ensure_ascii=False)
 `),
