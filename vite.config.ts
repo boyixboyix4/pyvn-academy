@@ -1,15 +1,50 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { Plugin, ResolvedConfig } from 'vite';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import {
+  buildOfflineManifestPayload,
+  collectRelativeFilesRecursive,
+} from './scripts/offline-manifest-helper.mjs';
 
 const COOP_COEP_HEADERS = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Embedder-Policy': 'credentialless',
 } as const;
 
+function pyvnOfflineManifestPlugin(): Plugin {
+  let resolvedConfig: ResolvedConfig | null = null;
+  let isBuildCommand = false;
+
+  return {
+    name: 'pyvn-offline-manifest',
+    configResolved(config) {
+      resolvedConfig = config;
+      isBuildCommand = config.command === 'build';
+    },
+    closeBundle() {
+      if (!isBuildCommand || !resolvedConfig) return;
+      const outDir = path.resolve(
+        resolvedConfig.root,
+        resolvedConfig.build.outDir,
+      );
+      if (!fs.existsSync(outDir)) return;
+      const files = collectRelativeFilesRecursive(outDir);
+      const manifest = buildOfflineManifestPayload(files);
+      fs.writeFileSync(
+        path.join(outDir, 'offline-manifest.json'),
+        `${JSON.stringify(manifest, null, 2)}\n`,
+        'utf8',
+      );
+    },
+  };
+}
+
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || '/',
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), pyvnOfflineManifestPlugin()],
   server: {
     headers: COOP_COEP_HEADERS,
   },

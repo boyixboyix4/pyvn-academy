@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import type { BackupSyncController } from '../hooks/useBackupSync';
 import type { RestoreMode } from '../utils/backupManager';
+import {
+  getSwPrecacheState,
+  isOfflinePackReady,
+  refreshOfflinePack,
+  subscribeSwPrecache,
+  type SwPrecacheState,
+} from '../utils/serviceWorker';
 
 export interface BackupSyncModalProps {
   isOpen: boolean;
@@ -27,7 +34,14 @@ export function BackupSyncModal({
   } | null>(null);
   const [showPat, setShowPat] = useState(false);
   const [patDraft, setPatDraft] = useState(backup.githubPat);
+  const [cacheState, setCacheState] = useState<SwPrecacheState>(() =>
+    getSwPrecacheState(),
+  );
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    return subscribeSwPrecache(setCacheState);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -46,6 +60,12 @@ export function BackupSyncModal({
   }, [backup.githubPat, isOpen, onClose]);
 
   if (!isOpen) return null;
+
+  const offlineReady = isOfflinePackReady(cacheState);
+  const cachePercent =
+    cacheState.total > 0
+      ? Math.min(100, Math.round((cacheState.loaded / cacheState.total) * 100))
+      : 0;
 
   const executeImport = async (rawText: string, mode: RestoreMode) => {
     setFeedback(null);
@@ -180,6 +200,67 @@ export function BackupSyncModal({
 
         {/* Body */}
         <div className="flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+          {/* Compact 100% Offline Pack Status Bar */}
+          <div
+            data-testid="backup-offline-pack-card"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                  offlineReady
+                    ? 'bg-[var(--accent-success)]'
+                    : cacheState.phase === 'error'
+                      ? 'bg-[var(--accent-danger)]'
+                      : 'bg-[var(--accent-amber)]'
+                }`}
+              />
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    data-testid="backup-offline-status-text"
+                    className="font-semibold text-[var(--text-primary)]"
+                  >
+                    {offlineReady
+                      ? 'Gói học Offline: Sẵn sàng 100%'
+                      : cacheState.phase === 'caching'
+                        ? `Gói học Offline: Đang tải ${cachePercent}%`
+                        : cacheState.phase === 'error'
+                          ? `Gói học Offline: Chưa đủ (${cachePercent}%)`
+                          : cacheState.phase === 'unsupported'
+                            ? 'Gói học Offline: Không hỗ trợ'
+                            : 'Gói học Offline: Đang kiểm tra...'}
+                  </span>
+                  {!backup.isOnline && (
+                    <span
+                      data-testid="backup-offline-badge"
+                      className="rounded bg-[var(--accent-amber-soft)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--accent-amber)]"
+                    >
+                      Offline
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  {typeof cacheState.appTotal === 'number' &&
+                  cacheState.appTotal > 0
+                    ? `${cacheState.appLoaded ?? 0}/${cacheState.appTotal} tài nguyên (M1..M11 & Tiến hóa) • ${cacheState.pyodideLoaded ?? 0}/${cacheState.pyodideTotal ?? 5} lõi Python 3.14`
+                    : 'Đảm bảo mở được 76/76 bài, mục Tiến hóa và chạy Python khi mất mạng.'}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              data-testid="backup-refresh-offline-btn"
+              disabled={cacheState.phase === 'caching'}
+              onClick={() => void refreshOfflinePack()}
+              className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-primary)] transition hover:border-[var(--border-strong)] disabled:opacity-50"
+            >
+              {cacheState.phase === 'caching'
+                ? `Đang kiểm tra (${cachePercent}%)...`
+                : 'Kiểm tra / Tải lại gói Offline'}
+            </button>
+          </div>
+
           {(backup.syncErrorVi || feedback || backup.statusNoticeVi) && (
             <div
               data-testid="backup-feedback-banner"
@@ -483,6 +564,16 @@ export function BackupSyncModal({
 
           {activeTab === 'github_gist' && (
             <div className="space-y-4">
+              {!backup.isOnline && (
+                <div
+                  data-testid="gist-offline-notice"
+                  className="rounded-xl border border-[var(--accent-amber)]/45 bg-[var(--accent-amber-soft)] px-3.5 py-2.5 text-[11px] leading-relaxed text-[var(--text-primary)]"
+                >
+                  Đang ngoại tuyến (<strong>Offline</strong>) — GitHub Gist Sync
+                  tạm hoãn để không ảnh hưởng việc học. Mọi thay đổi sẽ tự động
+                  đồng bộ bù ngay khi có mạng trở lại.
+                </div>
+              )}
               <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>

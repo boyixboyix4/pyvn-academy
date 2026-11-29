@@ -10,6 +10,12 @@ export interface SwPrecacheState {
   loaded: number;
   total: number;
   currentFile: string;
+  appLoaded?: number;
+  appTotal?: number;
+  pyodideLoaded?: number;
+  pyodideTotal?: number;
+  manifestVersion?: string;
+  updatedAt?: string;
   error?: string;
 }
 
@@ -24,12 +30,20 @@ let currentState: SwPrecacheState = {
 
 const listeners = new Set<(state: SwPrecacheState) => void>();
 let initialized = false;
+let activeRegistration: ServiceWorkerRegistration | null = null;
 
 function notify(next: SwPrecacheState): void {
   currentState = next;
   for (const listener of listeners) {
     listener(currentState);
   }
+}
+
+export function isOfflinePackReady(state: SwPrecacheState): boolean {
+  if (state.phase !== 'ready' || state.total <= 0) {
+    return false;
+  }
+  return state.loaded >= state.total;
 }
 
 export function getSwPrecacheState(): SwPrecacheState {
@@ -44,6 +58,83 @@ export function subscribeSwPrecache(
   return () => {
     listeners.delete(listener);
   };
+}
+
+function getTargetServiceWorker(
+  registration: ServiceWorkerRegistration | null,
+): ServiceWorker | null {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    return null;
+  }
+  return (
+    registration?.active ??
+    registration?.installing ??
+    registration?.waiting ??
+    navigator.serviceWorker.controller ??
+    null
+  );
+}
+
+export async function refreshOfflinePack(): Promise<void> {
+  if (
+    typeof window === 'undefined' ||
+    typeof navigator === 'undefined' ||
+    !('serviceWorker' in navigator)
+  ) {
+    notify({
+      phase: 'unsupported',
+      loaded: 0,
+      total: DEFAULT_TOTAL_CORE_FILES,
+      currentFile: '',
+    });
+    return;
+  }
+
+  try {
+    if (!activeRegistration) {
+      activeRegistration =
+        (await navigator.serviceWorker.getRegistration()) ?? null;
+    }
+    const target = getTargetServiceWorker(activeRegistration);
+    if (!target) {
+      registerPyodideServiceWorker();
+      const readyReg = await navigator.serviceWorker.ready.catch(() => null);
+      if (readyReg) {
+        activeRegistration = readyReg;
+      }
+      const nextTarget = getTargetServiceWorker(activeRegistration);
+      if (!nextTarget) {
+        notify({
+          phase: 'error',
+          loaded: currentState.loaded,
+          total: currentState.total,
+          currentFile: '',
+          error: 'Service Worker chưa sẵn sàng. Hãy tải lại trang để kích hoạt.',
+        });
+        return;
+      }
+      notify({
+        ...currentState,
+        phase: 'caching',
+        error: undefined,
+      });
+      nextTarget.postMessage({ type: 'SW_REFRESH_OFFLINE_PACK' });
+      return;
+    }
+
+    notify({
+      ...currentState,
+      phase: 'caching',
+      error: undefined,
+    });
+    target.postMessage({ type: 'SW_REFRESH_OFFLINE_PACK' });
+  } catch (err) {
+    notify({
+      ...currentState,
+      phase: 'error',
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
 }
 
 export function registerPyodideServiceWorker(): void {
@@ -74,6 +165,12 @@ export function registerPyodideServiceWorker(): void {
         loaded: data.payload.loaded ?? 0,
         total: data.payload.total ?? DEFAULT_TOTAL_CORE_FILES,
         currentFile: data.payload.currentFile ?? '',
+        appLoaded: data.payload.appLoaded,
+        appTotal: data.payload.appTotal,
+        pyodideLoaded: data.payload.pyodideLoaded,
+        pyodideTotal: data.payload.pyodideTotal,
+        manifestVersion: data.payload.manifestVersion,
+        updatedAt: data.payload.updatedAt,
         error: data.payload.error,
       });
     }
@@ -97,6 +194,9 @@ export function registerPyodideServiceWorker(): void {
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     tryReloadForCrossOriginIsolation();
+    navigator.serviceWorker.controller?.postMessage({
+      type: 'SW_CHECK_PRECACHE',
+    });
   });
 
   const register = async () => {
@@ -106,11 +206,8 @@ export function registerPyodideServiceWorker(): void {
       const registration = await navigator.serviceWorker.register(swUrl, {
         scope: baseUrl,
       });
-      const target =
-        registration.active ??
-        registration.installing ??
-        registration.waiting ??
-        navigator.serviceWorker.controller;
+      activeRegistration = registration;
+      const target = getTargetServiceWorker(registration);
       target?.postMessage({ type: 'SW_CHECK_PRECACHE' });
       if (navigator.serviceWorker.controller && !window.crossOriginIsolated) {
         tryReloadForCrossOriginIsolation();

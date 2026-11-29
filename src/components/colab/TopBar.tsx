@@ -6,6 +6,8 @@ import type { FocusTimerController } from '../../hooks/useFocusTimer';
 import type { ThemeMode } from '../../hooks/useTheme';
 import {
   getSwPrecacheState,
+  isOfflinePackReady,
+  refreshOfflinePack,
   subscribeSwPrecache,
   type SwPrecacheState,
 } from '../../utils/serviceWorker';
@@ -108,6 +110,7 @@ export function TopBar({
     cacheState.total > 0
       ? Math.min(100, Math.round((cacheState.loaded / cacheState.total) * 100))
       : 0;
+  const offlineReady = isOfflinePackReady(cacheState);
 
   const shortModuleCode = activeModuleTitle.split('.')[0] ?? 'M1';
 
@@ -498,20 +501,40 @@ export function TopBar({
                 </p>
 
                 <div className="mt-2.5 space-y-1.5 border-t border-[var(--border-subtle)] pt-2">
-                  <div className="flex items-center justify-between text-[11px]">
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
                     <span className="text-[var(--text-secondary)]">
-                      Lưu đệm ngoại tuyến (Service Worker)
+                      Gói học Offline
                     </span>
-                    <span className="font-mono font-semibold text-[var(--text-primary)]">
-                      {cacheState.phase === 'ready'
-                        ? 'Đệm 100%'
-                        : cacheState.phase === 'caching'
-                          ? `${cachePercent}%`
+                    <span
+                      data-testid="offline-pack-status"
+                      className={`font-mono font-semibold ${
+                        offlineReady
+                          ? 'text-[var(--accent-success)]'
                           : cacheState.phase === 'error'
-                            ? 'Bỏ qua'
-                            : 'Đang kiểm tra'}
+                            ? 'text-[var(--accent-danger)]'
+                            : 'text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {offlineReady
+                        ? 'Sẵn sàng 100%'
+                        : cacheState.phase === 'caching'
+                          ? `Đang tải ${cachePercent}%`
+                          : cacheState.phase === 'error'
+                            ? `Chưa đủ (${cachePercent}%)`
+                            : cacheState.phase === 'unsupported'
+                              ? 'Không hỗ trợ'
+                              : 'Đang kiểm tra'}
                     </span>
                   </div>
+                  {typeof cacheState.appTotal === 'number' &&
+                    cacheState.appTotal > 0 && (
+                      <p className="text-[10px] text-[var(--text-muted)]">
+                        {cacheState.appLoaded ?? 0}/{cacheState.appTotal} tệp học
+                        (M1..M11 &amp; Tiến hóa) •{' '}
+                        {cacheState.pyodideLoaded ?? 0}/
+                        {cacheState.pyodideTotal ?? 5} lõi Pyodide
+                      </p>
+                    )}
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-[var(--text-secondary)]">
                       Trạng thái mạng
@@ -523,7 +546,7 @@ export function TopBar({
                           : 'text-[var(--accent-amber)]'
                       }`}
                     >
-                      {isOnline ? 'Trực tuyến' : 'Ngoại tuyến (PWA)'}
+                      {isOnline ? 'Trực tuyến' : 'Offline (Ngoại tuyến)'}
                     </span>
                   </div>
                   {cacheState.phase === 'caching' && (
@@ -534,6 +557,17 @@ export function TopBar({
                       />
                     </div>
                   )}
+                  <button
+                    type="button"
+                    data-testid="refresh-offline-pack-btn"
+                    disabled={cacheState.phase === 'caching'}
+                    onClick={() => void refreshOfflinePack()}
+                    className="mt-1 w-full rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-[11px] font-medium text-[var(--text-primary)] transition hover:border-[var(--border-strong)] disabled:opacity-50"
+                  >
+                    {cacheState.phase === 'caching'
+                      ? `Đang tải gói Offline (${cachePercent}%)...`
+                      : 'Kiểm tra / Tải lại gói Offline'}
+                  </button>
                 </div>
               </div>
             </div>

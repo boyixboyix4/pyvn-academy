@@ -34,6 +34,28 @@ import { STUDY_DATA_UPDATED_EVENT } from '../utils/studyDataStore';
 
 export type LocalFileLinkState = 'unlinked' | 'granted' | 'needs-permission';
 
+const PENDING_GIST_STORAGE_KEY = 'pyvn-academy-pending-gist-sync';
+
+function readPersistedPendingGist(): boolean {
+  try {
+    return window.localStorage.getItem(PENDING_GIST_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writePersistedPendingGist(pending: boolean): void {
+  try {
+    if (pending) {
+      window.localStorage.setItem(PENDING_GIST_STORAGE_KEY, '1');
+    } else {
+      window.localStorage.removeItem(PENDING_GIST_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function formatClockHHMM(date: Date = new Date()): string {
   const hh = String(date.getHours()).padStart(2, '0');
   const mm = String(date.getMinutes()).padStart(2, '0');
@@ -62,11 +84,21 @@ export function useBackupSync() {
     null,
   );
   const [lastGistSyncTime, setLastGistSyncTime] = useState<string | null>(null);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
+  );
   const [isSyncingGist, setIsSyncingGist] = useState<boolean>(false);
-  const [pendingGistSync, setPendingGistSync] = useState<boolean>(false);
+  const [pendingGistSync, setPendingGistSyncState] = useState<boolean>(() =>
+    readPersistedPendingGist(),
+  );
   const [syncErrorVi, setSyncErrorVi] = useState<string | null>(null);
   const [statusNoticeVi, setStatusNoticeVi] = useState<string | null>(null);
   const [passedSinceMilestone, setPassedSinceMilestone] = useState<number>(0);
+
+  const setPendingGistSync = useCallback((pending: boolean) => {
+    writePersistedPendingGist(pending);
+    setPendingGistSyncState(pending);
+  }, []);
 
   const knownPassedRef = useRef<Set<string>>(getPassedLessonIds());
   const localDebounceRef = useRef<number | null>(null);
@@ -133,7 +165,9 @@ export function useBackupSync() {
       if (!githubPat || !targetId) return false;
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         setPendingGistSync(true);
-        setSyncErrorVi('Đang ngoại tuyến — sẽ tự đồng bộ Gist khi có mạng.');
+        setSyncErrorVi(
+          'Đang ngoại tuyến — đã tạm hoãn GitHub Gist Sync và sẽ tự đồng bộ bù khi có mạng trở lại.',
+        );
         return false;
       }
 
@@ -159,19 +193,33 @@ export function useBackupSync() {
         setIsSyncingGist(false);
       }
     },
-    [githubPat, settings.gistId],
+    [githubPat, setPendingGistSync, settings.gistId],
   );
 
-  // Auto-retry pending Gist sync when browser comes back online
+  // Track online/offline state & auto-retry pending Gist sync when browser comes back online
   useEffect(() => {
     const handleOnline = () => {
-      if (pendingGistSync && settings.gistAutoSyncEnabled) {
-        void performGistPush();
+      setIsOnline(true);
+      if (pendingGistSync) {
+        void performGistPush().then((ok) => {
+          if (ok) {
+            setStatusNoticeVi(
+              'Đã có mạng trở lại — tự động đồng bộ bù lên GitHub Gist thành công.',
+            );
+          }
+        });
       }
     };
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
     window.addEventListener('online', handleOnline);
-    return () => window.removeEventListener('online', handleOnline);
-  }, [pendingGistSync, performGistPush, settings.gistAutoSyncEnabled]);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [pendingGistSync, performGistPush]);
 
   // Listen to progress updates for debounced Layer 1 (2000ms), Milestone download, & Layer 2 (3000ms)
   useEffect(() => {
@@ -329,6 +377,12 @@ export function useBackupSync() {
       setSyncErrorVi('Vui lòng nhập GitHub PAT trước khi tạo Secret Gist.');
       return;
     }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setSyncErrorVi(
+        'Đang ngoại tuyến (Offline) — không thể tạo Secret Gist mới khi chưa có mạng.',
+      );
+      return;
+    }
     setIsSyncingGist(true);
     setSyncErrorVi(null);
     try {
@@ -349,12 +403,18 @@ export function useBackupSync() {
     } finally {
       setIsSyncingGist(false);
     }
-  }, [githubPat, updateSettings]);
+  }, [githubPat, setPendingGistSync, updateSettings]);
 
   const pullAndMergeFromGist = useCallback(async () => {
     const cleanId = settings.gistId.trim();
     if (!cleanId) {
       setSyncErrorVi('Vui lòng nhập Gist ID để kéo dữ liệu về.');
+      return;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setSyncErrorVi(
+        'Đang ngoại tuyến (Offline) — không thể tải dữ liệu từ GitHub Gist lúc này.',
+      );
       return;
     }
     setIsSyncingGist(true);
@@ -380,6 +440,7 @@ export function useBackupSync() {
 
   return {
     fsSupported,
+    isOnline,
     settings,
     updateSettings,
     githubPat,
