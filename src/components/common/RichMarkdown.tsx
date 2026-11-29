@@ -1,4 +1,5 @@
 import { Fragment, useState, type ReactNode } from 'react';
+import katex from 'katex';
 
 function normalizeMathLatex(raw: string): string {
   let out = raw.trim();
@@ -40,6 +41,33 @@ function normalizeMathLatex(raw: string): string {
     .replace(/\s{2,}/g, ' ')
     .trim();
   return out;
+}
+
+function renderKatexHtml(
+  rawLatex: string,
+  displayMode: boolean,
+): { html: string | null; fallback: string } {
+  let latex = rawLatex.trim();
+  if (latex.startsWith('$$') && latex.endsWith('$$') && latex.length >= 4) {
+    latex = latex.slice(2, -2).trim();
+  } else if (latex.startsWith('$') && latex.endsWith('$') && latex.length >= 2) {
+    latex = latex.slice(1, -1).trim();
+  }
+  const fallback = normalizeMathLatex(rawLatex);
+  if (!latex) {
+    return { html: null, fallback };
+  }
+  try {
+    const html = katex.renderToString(latex, {
+      displayMode,
+      throwOnError: false,
+      strict: 'ignore',
+      output: 'html',
+    });
+    return { html, fallback };
+  } catch {
+    return { html: null, fallback };
+  }
 }
 
 export interface RichTextInlineProps {
@@ -95,6 +123,15 @@ export function renderInlineNodes(text: string): ReactNode[] {
   while (i < text.length) {
     const ch = text[i];
 
+    // 0. Escaped dollar \$
+    if (ch === '\\' && text[i + 1] === '$') {
+      flushPlain(i);
+      nodes.push(<Fragment key={`esc-${keyIdx++}`}>$</Fragment>);
+      i += 2;
+      plainStart = i;
+      continue;
+    }
+
     // 1. Inline code `...`
     if (ch === '`') {
       const endTick = text.indexOf('`', i + 1);
@@ -103,7 +140,7 @@ export function renderInlineNodes(text: string): ReactNode[] {
         nodes.push(
           <code
             key={`c-${keyIdx++}`}
-            className="rounded border border-[var(--border-subtle)] bg-[var(--bg-inset)] px-1.5 py-0.5 font-mono text-[0.9em] text-[var(--accent-colab)]"
+            className="rounded-[5px] bg-[var(--inline-code-bg)] px-1.5 py-[0.12em] font-mono text-[0.875em] font-normal text-[var(--inline-code-text)]"
           >
             {text.slice(i + 1, endTick)}
           </code>,
@@ -171,19 +208,33 @@ export function renderInlineNodes(text: string): ReactNode[] {
       }
     }
 
-    // 5. Display or inline math $$...$$ or $...$
+    // 5. Display or inline math $$...$$ or $...$ rendered via KaTeX
     if (ch === '$') {
       if (text.startsWith('$$', i)) {
         const endMath = text.indexOf('$$', i + 2);
         if (endMath > i + 2 && !text.slice(i + 2, endMath).includes('\n')) {
           flushPlain(i);
+          const { html, fallback } = renderKatexHtml(
+            text.slice(i, endMath + 2),
+            true,
+          );
           nodes.push(
-            <code
-              key={`md-${keyIdx++}`}
-              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[0.9em] text-[var(--accent-primary)]"
-            >
-              {normalizeMathLatex(text.slice(i + 2, endMath))}
-            </code>,
+            html ? (
+              <span
+                key={`md-${keyIdx++}`}
+                data-katex="display"
+                className="my-1.5 block overflow-x-auto py-0.5"
+                aria-label={fallback}
+                dangerouslySetInnerHTML={{ __html: html }}
+              />
+            ) : (
+              <span
+                key={`md-${keyIdx++}`}
+                className="font-mono text-[0.92em] text-[var(--text-primary)]"
+              >
+                {fallback}
+              </span>
+            ),
           );
           i = endMath + 2;
           plainStart = i;
@@ -193,13 +244,27 @@ export function renderInlineNodes(text: string): ReactNode[] {
         const endMath = text.indexOf('$', i + 1);
         if (endMath > i + 1 && !text.slice(i + 1, endMath).includes('\n')) {
           flushPlain(i);
+          const { html, fallback } = renderKatexHtml(
+            text.slice(i, endMath + 1),
+            false,
+          );
           nodes.push(
-            <code
-              key={`m-${keyIdx++}`}
-              className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 font-mono text-[0.9em] text-[var(--accent-primary)]"
-            >
-              {normalizeMathLatex(text.slice(i + 1, endMath))}
-            </code>,
+            html ? (
+              <span
+                key={`m-${keyIdx++}`}
+                data-katex="inline"
+                className="katex-inline align-baseline"
+                aria-label={fallback}
+                dangerouslySetInnerHTML={{ __html: html }}
+              />
+            ) : (
+              <span
+                key={`m-${keyIdx++}`}
+                className="font-mono text-[0.92em] text-[var(--text-primary)]"
+              >
+                {fallback}
+              </span>
+            ),
           );
           i = endMath + 1;
           plainStart = i;
@@ -542,24 +607,26 @@ export function RichMarkdown({
   compact = false,
 }: RichMarkdownProps) {
   const blocks = parseMarkdownBlocks(content);
-  const bodySize = compact ? 'text-xs leading-relaxed' : 'text-[14px] leading-7';
+  const bodySize = compact
+    ? 'text-[13.5px] leading-[1.7]'
+    : 'text-[14.5px] leading-[1.75]';
 
   return (
     <div
-      className={`${compact ? 'space-y-2' : 'space-y-3'} text-[var(--text-primary)] ${className}`}
+      className={`${compact ? 'space-y-2.5' : 'space-y-3.5'} text-[var(--text-primary)] ${className}`}
     >
       {blocks.map((block, idx) => {
         if (block.type === 'heading') {
           const headingCls =
             block.level <= 2
               ? compact
-                ? 'pt-1 text-sm font-bold text-[var(--text-primary)]'
-                : 'pt-2 text-base font-bold text-[var(--text-primary)]'
+                ? 'pt-1.5 text-[15px] font-semibold tracking-tight text-[var(--text-primary)]'
+                : 'pt-2.5 text-[16.5px] font-semibold tracking-tight text-[var(--text-primary)]'
               : block.level === 3
                 ? compact
-                  ? 'pt-1 text-xs font-bold text-[var(--accent-colab)]'
-                  : 'pt-1.5 text-[15px] font-semibold text-[var(--text-primary)]'
-                : 'pt-1 text-xs font-semibold uppercase tracking-wide text-[var(--accent-colab)]';
+                  ? 'pt-1.5 text-[14px] font-semibold text-[var(--text-primary)]'
+                  : 'pt-2 text-[15px] font-semibold text-[var(--text-primary)]'
+                : 'pt-1.5 text-[13.5px] font-semibold text-[var(--text-primary)]';
           return (
             <h3 key={idx} className={headingCls}>
               {renderInlineNodes(block.text)}
@@ -580,12 +647,21 @@ export function RichMarkdown({
         }
 
         if (block.type === 'math') {
-          return (
+          const { html, fallback } = renderKatexHtml(block.formula, true);
+          return html ? (
             <div
               key={idx}
-              className="overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--accent-primary)]"
+              data-katex="display"
+              className="my-2 overflow-x-auto py-1"
+              aria-label={fallback}
+              dangerouslySetInnerHTML={{ __html: html }}
+            />
+          ) : (
+            <div
+              key={idx}
+              className="my-2 overflow-x-auto py-1 font-mono text-sm text-[var(--text-primary)]"
             >
-              {block.formula}
+              {fallback}
             </div>
           );
         }
@@ -594,7 +670,7 @@ export function RichMarkdown({
           return (
             <hr
               key={idx}
-              className="border-t border-[var(--border-subtle)] my-2"
+              className="my-3 border-t border-[var(--doc-divider)]"
             />
           );
         }
@@ -603,7 +679,7 @@ export function RichMarkdown({
           return (
             <blockquote
               key={idx}
-              className="space-y-1 rounded-r-lg border-l-2 border-[var(--accent-colab)] bg-[var(--accent-colab-soft)]/35 px-3 py-2 text-xs leading-relaxed text-[var(--text-secondary)]"
+              className="space-y-1.5 rounded-r-lg border-l-2 border-[var(--border-strong)] bg-[var(--doc-code-bg)]/80 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-[var(--text-secondary)]"
             >
               {block.lines.map((line, qIdx) => (
                 <p key={qIdx}>{renderInlineNodes(line)}</p>
@@ -651,7 +727,7 @@ export function RichMarkdown({
           return (
             <ul
               key={idx}
-              className={`list-disc space-y-1.5 pl-5 text-[var(--text-secondary)] ${bodySize}`}
+              className={`list-disc space-y-1.5 pl-5 text-[var(--text-primary)] ${bodySize}`}
             >
               {block.items.map((item, liIdx) => (
                 <li key={liIdx}>{renderInlineNodes(item)}</li>
@@ -666,19 +742,28 @@ export function RichMarkdown({
             <ol
               key={idx}
               start={startNum}
-              className={`list-decimal space-y-1.5 pl-5 text-[var(--text-secondary)] ${bodySize}`}
+              className={`list-decimal space-y-2 pl-5 text-[var(--text-primary)] ${bodySize}`}
             >
               {block.items.map((item, liIdx) => (
-                <li key={liIdx} className="space-y-1">
+                <li key={liIdx} className="space-y-1.5">
                   <div>{renderInlineNodes(item.text)}</div>
                   {item.subLines.map((sub, sIdx) => {
                     if (sub.startsWith('$$') && sub.endsWith('$$')) {
-                      return (
+                      const { html, fallback } = renderKatexHtml(sub, true);
+                      return html ? (
                         <div
                           key={sIdx}
-                          className="overflow-x-auto rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1.5 font-mono text-xs text-[var(--accent-primary)]"
+                          data-katex="display"
+                          className="my-1 overflow-x-auto py-0.5"
+                          aria-label={fallback}
+                          dangerouslySetInnerHTML={{ __html: html }}
+                        />
+                      ) : (
+                        <div
+                          key={sIdx}
+                          className="my-1 overflow-x-auto py-0.5 font-mono text-sm text-[var(--text-primary)]"
                         >
-                          {normalizeMathLatex(sub)}
+                          {fallback}
                         </div>
                       );
                     }
@@ -686,9 +771,9 @@ export function RichMarkdown({
                       return (
                         <div
                           key={sIdx}
-                          className="flex items-start gap-1.5 pl-2 text-xs text-[var(--text-secondary)]"
+                          className="flex items-start gap-2 pl-1.5 text-[13.5px] leading-relaxed text-[var(--text-secondary)]"
                         >
-                          <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[var(--text-muted)]" />
+                          <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[var(--text-muted)]" />
                           <span>
                             {renderInlineNodes(sub.replace(/^[-*]\s+/, ''))}
                           </span>
@@ -696,7 +781,7 @@ export function RichMarkdown({
                       );
                     }
                     return (
-                      <div key={sIdx} className="text-xs text-[var(--text-secondary)]">
+                      <div key={sIdx} className="text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
                         {renderInlineNodes(sub)}
                       </div>
                     );
@@ -708,7 +793,7 @@ export function RichMarkdown({
         }
 
         return (
-          <p key={idx} className={`text-[var(--text-secondary)] ${bodySize}`}>
+          <p key={idx} className={`text-[var(--text-primary)] ${bodySize}`}>
             {renderInlineNodes(block.text)}
           </p>
         );

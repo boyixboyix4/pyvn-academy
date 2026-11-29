@@ -331,16 +331,27 @@ describe('App, Giao diện Google Colab, Code-Splitting, Sao lưu Đa lớp & Ph
     render(<App />);
     await screen.findByTestId('lesson-workspace');
 
-    // Chuyển sang Tầng 3 và chuyển sang chế độ Làm trọn bài để kiểm tra VisualChallengeCanvas
+    // Chuyển sang Tầng 3 và chuyển sang chế độ Làm trọn bài để kiểm tra VisualChallengeCanvas phẳng 5 mục
     fireEvent.click(screen.getByTestId('tab-challenge'));
     fireEvent.click(screen.getByTestId('challenge-mode-full-btn'));
     const canvas = screen.getByTestId('visual-challenge-canvas');
     expect(canvas).toBeInTheDocument();
-    expect(screen.getByTestId('challenge-checklist')).toBeInTheDocument();
-    expect(screen.getByTestId('visual-io-preview')).toBeInTheDocument();
+    expect(screen.getByTestId('challenge-description')).toBeInTheDocument();
+    expect(screen.getByTestId('challenge-io')).toBeInTheDocument();
+    expect(screen.getByTestId('challenge-samples')).toBeInTheDocument();
+    expect(canvas.textContent).toContain('Mô tả bài toán');
+    expect(canvas.textContent).toContain('Đầu vào (Input)');
+    expect(canvas.textContent).toContain('Đầu ra (Output)');
+    expect(canvas.textContent).toContain('Sample Test Case');
+    expect(canvas.textContent).toContain('Giải thích:');
+    expect(canvas.textContent).not.toContain('Danh sách yêu cầu cần đạt');
+    expect(canvas.textContent).not.toContain('Minh họa Vào');
+    expect(canvas.textContent).not.toContain('Bạn nhập (stdin)');
+    expect(canvas.textContent).not.toContain('stdout mong đợi');
     expect(canvas.textContent).not.toContain('**');
     expect(canvas.textContent).not.toContain('`');
     expect(canvas.textContent).not.toContain('###');
+    expect(canvas.textContent).not.toContain('$');
 
     // Chuyển bài bình thường vẫn được trước khi bật đồng hồ
     expect(screen.getByTestId('exercise-timer-strict-toggle')).toBeChecked();

@@ -954,20 +954,20 @@ export function LessonWorkspace({
       )}
 
       {activeTier === 'challenge' && (
-        <div className="space-y-4">
+        <div className="space-y-5">
           {hasGuidedSteps && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--doc-divider)] pb-3 text-xs">
               <span className="font-medium text-[var(--text-secondary)]">
                 Chế độ thực hành:
               </span>
-              <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5">
+              <div className="inline-flex rounded-lg bg-[var(--inline-code-bg)] p-0.5">
                 <button
                   type="button"
                   data-testid="challenge-mode-guided-btn"
                   onClick={() => handleSwitchChallengeMode('guided')}
                   className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                     effectiveChallengeMode === 'guided'
-                      ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
+                      ? 'bg-[var(--bg-canvas)] text-[var(--text-primary)] shadow-xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
@@ -979,7 +979,7 @@ export function LessonWorkspace({
                   onClick={() => handleSwitchChallengeMode('full')}
                   className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
                     effectiveChallengeMode === 'full'
-                      ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
+                      ? 'bg-[var(--bg-canvas)] text-[var(--text-primary)] shadow-xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >

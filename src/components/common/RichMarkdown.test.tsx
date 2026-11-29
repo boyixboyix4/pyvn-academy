@@ -59,10 +59,10 @@ print("Xin chào PyVN")
     expect(screen.getByText('tien_mon').tagName).toBe('CODE');
   });
 
-  it('render sạch blockquote Quy tắc vàng, inline code trong in đậm (**... (`str`)**), italic chứa phép * và math đơn $...$', () => {
+  it('render sạch blockquote Quy tắc vàng, inline code trung tính trong in đậm, italic chứa * và công thức KaTeX sắc nét', () => {
     const md = `> **Quy tắc vàng:** Kết quả trả về từ \`input()\` **luôn luôn là chuỗi (\`str\`)**, ngay cả khi người dùng gõ chữ số.
 
-\`int(float("15.8"))\` $\\rightarrow$ \`15\` và $2^3 = 8$, $\\pi \\approx 3.14$, $\\sqrt{x}$.
+\`int(float("15.8"))\` $\\rightarrow$ \`15\` với $1 \\le |S| \\le 100$, $N^2$, $-\\frac{b}{a}$, $2^3 = 8$, $\\pi \\approx 3.14$, $\\sqrt{x}$.
 
 1. Đọc 3 dòng:
    - Dòng 1: \`ten_mon\`
@@ -75,11 +75,12 @@ print("Xin chào PyVN")
     expect(fullText).not.toContain('**');
     expect(fullText).not.toContain('`');
     expect(fullText).not.toContain('$');
-    expect(fullText).not.toContain('->');
-    expect(fullText).toContain('→');
-    expect(fullText).toContain('π ≈ 3.14');
-    expect(fullText).toContain('√x');
-    expect(screen.getByText('str').tagName).toBe('CODE');
+    expect(container.querySelectorAll('.katex').length).toBeGreaterThanOrEqual(6);
+
+    const strCode = screen.getByText('str');
+    expect(strCode.tagName).toBe('CODE');
+    expect(strCode.className).toContain('bg-[var(--inline-code-bg)]');
+    expect(strCode.className).not.toContain('accent-colab');
     expect(screen.getByText('so_luong * don_gia').tagName).toBe('CODE');
   });
 });

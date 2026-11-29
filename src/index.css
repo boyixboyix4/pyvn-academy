@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "katex/dist/katex.min.css";
 
 :root,
 [data-theme="dark"] {
@@ -31,6 +32,10 @@
   --scrollbar-track: transparent;
   --scrollbar-thumb: rgba(255, 255, 255, 0.18);
   --scrollbar-thumb-hover: rgba(255, 255, 255, 0.3);
+  --inline-code-bg: rgba(255, 255, 255, 0.08);
+  --inline-code-text: #e2e8f0;
+  --doc-code-bg: #1f2228;
+  --doc-divider: rgba(255, 255, 255, 0.09);
 }
 
 [data-theme="light"] {
@@ -63,6 +68,10 @@
   --scrollbar-track: transparent;
   --scrollbar-thumb: rgba(32, 33, 36, 0.22);
   --scrollbar-thumb-hover: rgba(32, 33, 36, 0.38);
+  --inline-code-bg: #eff1f5;
+  --inline-code-text: #24292f;
+  --doc-code-bg: #f6f8fa;
+  --doc-divider: #e5e7eb;
 }
 
 html,
@@ -130,4 +139,18 @@ html.theme-transitioning * {
 .cm-guided-focus-line {
   background-color: color-mix(in srgb, var(--accent-colab) 14%, transparent) !important;
   box-shadow: inset 3px 0 0 var(--accent-colab);
+}
+
+/* KaTeX flat document polish */
+.katex {
+  font-size: 1.04em;
+  color: var(--text-primary);
+}
+
+.katex-display {
+  margin: 0.65rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25rem 0;
+  text-align: left;
 }

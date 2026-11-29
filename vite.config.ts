@@ -50,6 +50,9 @@ export default defineConfig({
           if (/\/node_modules\/jszip\//.test(normalized)) {
             return 'jszip';
           }
+          if (/\/node_modules\/katex\//.test(normalized)) {
+            return 'katex';
+          }
           return undefined;
         },
       },
