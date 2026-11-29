@@ -19,6 +19,7 @@ export interface ExerciseTimeboxProps {
   lessonId: string;
   estimatedMinutes: number;
   isLessonPassed: boolean;
+  canLockNavigation: boolean;
   codingPassedSignal: number;
   firstTypeSignal: number;
   toggleSignal: number;
@@ -38,6 +39,7 @@ export function ExerciseTimebox({
   lessonId,
   estimatedMinutes,
   isLessonPassed,
+  canLockNavigation,
   codingPassedSignal,
   firstTypeSignal,
   toggleSignal,
@@ -50,9 +52,9 @@ export function ExerciseTimebox({
   const [strictAlertOpen, setStrictAlertOpen] = useState<boolean>(false);
   const [autoStartOnType, setAutoStartOnType] = useState<boolean>(() => {
     try {
-      return window.localStorage.getItem(AUTO_START_KEY) === '1';
+      return window.localStorage.getItem(AUTO_START_KEY) !== '0';
     } catch {
-      return false;
+      return true;
     }
   });
   const [lessonStats, setLessonStats] = useState<LessonTimeStats | null>(() =>
@@ -75,6 +77,7 @@ export function ExerciseTimebox({
   const isOvertime = remainingSeconds <= 0 && elapsedSeconds >= targetSeconds;
   const hasActiveAttempt = isRunning || elapsedSeconds > 0;
   const isLocked =
+    canLockNavigation &&
     strictMode &&
     !isLessonPassed &&
     hasActiveAttempt &&
@@ -156,14 +159,14 @@ export function ExerciseTimebox({
     setIsRunning((prev) => !prev);
   }, [toggleSignal]);
 
-  // Auto-start when typing first code line in CodeMirror 6
+  // Auto-start when typing first code line in CodeMirror 6 (ONLY in 3. Thực hành)
   useEffect(() => {
     if (firstTypeSignal === lastTypeNonceRef.current) return;
     lastTypeNonceRef.current = firstTypeSignal;
-    if (autoStartOnType && !isRunning && elapsedRef.current === 0) {
+    if (canLockNavigation && autoStartOnType && !isRunning && elapsedRef.current === 0) {
       setIsRunning(true);
     }
-  }, [autoStartOnType, firstTypeSignal, isRunning]);
+  }, [autoStartOnType, canLockNavigation, firstTypeSignal, isRunning]);
 
   // Record solve time and unlock immediately when lesson passes
   useEffect(() => {

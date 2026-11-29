@@ -192,8 +192,17 @@ describe('App, Giao diện Google Colab, Code-Splitting, Sao lưu Đa lớp & Ph
     render(<App />);
     await screen.findByTestId('lesson-workspace');
 
-    // 1. Mở tab Hướng dẫn và lọc theo từ khóa + kiểm tra Click-to-Run đổi bố cục
-    fireEvent.click(screen.getByTestId('nav-guide-btn'));
+    // 1. Top Bar không còn nút Hướng dẫn & chấm tròn COOP/COEP hiện chi tiết khi hover
+    expect(screen.queryByTestId('nav-guide-btn')).not.toBeInTheDocument();
+    fireEvent.mouseEnter(screen.getByTestId('colab-status-pill'));
+    expect(screen.getByTestId('colab-status-popover')).toBeInTheDocument();
+    expect(screen.getByTestId('isolation-badge')).toBeInTheDocument();
+    fireEvent.mouseLeave(screen.getByTestId('colab-status-pill'));
+
+    // Mở trang Hướng dẫn qua nút ? ở dải Icon Rail -> "Mở trang Hướng dẫn đầy đủ"
+    fireEvent.click(screen.getByTestId('rail-shortcuts-btn'));
+    expect(screen.getByTestId('shortcuts-modal')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('shortcuts-open-full-guide-btn'));
     expect(screen.getByTestId('guide-hub')).toBeInTheDocument();
 
     const guideSearch = screen.getByTestId('guide-search-input');
@@ -327,8 +336,28 @@ describe('App, Giao diện Google Colab, Code-Splitting, Sao lưu Đa lớp & Ph
     }
   });
 
-  it('hiển thị VisualChallengeCanvas không rò rỉ Markdown thô và khóa chuyển bài Kỷ luật khi bật hẹn giờ', async () => {
+  it('hiển thị VisualChallengeCanvas không rò rỉ Markdown thô và chỉ khóa chuyển bài khi ở tab 3. Thực hành', async () => {
     render(<App />);
+    await screen.findByTestId('lesson-workspace');
+
+    // Ở Tầng 1 (Lý thuyết): nạp ví dụ mẫu & bật thử hẹn giờ vẫn KHÔNG khóa chuyển bài
+    const tryButtons = screen.getAllByRole('button', {
+      name: 'Nạp vào trình soạn thảo',
+    });
+    if (tryButtons[0]) {
+      fireEvent.click(tryButtons[0]);
+    }
+    expect(screen.getByTestId('tab-concept')).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    fireEvent.click(screen.getByTestId('exercise-timer-toggle-btn'));
+    expect(screen.queryByText(/Đang khóa chuyển bài/)).not.toBeInTheDocument();
+
+    // Điều hướng Top Bar vẫn mở tự do khi đang ở Lý thuyết
+    fireEvent.click(screen.getByTestId('nav-dashboard-btn'));
+    expect(screen.getByTestId('progress-dashboard')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('nav-lesson-btn'));
     await screen.findByTestId('lesson-workspace');
 
     // Chuyển sang Tầng 3 và chuyển sang chế độ Làm trọn bài để kiểm tra VisualChallengeCanvas phẳng 5 mục

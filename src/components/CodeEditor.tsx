@@ -139,6 +139,7 @@ export function CodeEditor({
   const onChangeRef = useRef(onChange);
   const onRunShortcutRef = useRef(onRunShortcut);
   const onGradeShortcutRef = useRef(onGradeShortcut);
+  const isSyncingExternalRef = useRef<boolean>(false);
 
   highlightLineRef.current = highlightLine;
   onChangeRef.current = onChange;
@@ -203,7 +204,7 @@ export function CodeEditor({
           },
         }),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) {
+          if (update.docChanged && !isSyncingExternalRef.current) {
             onChangeRef.current(update.state.doc.toString());
           }
         }),
@@ -244,10 +245,15 @@ export function CodeEditor({
     if (!view) return;
     const currentDoc = view.state.doc.toString();
     if (currentDoc !== value) {
-      view.dispatch({
-        changes: { from: 0, to: currentDoc.length, insert: value },
-        effects: setGuidedHighlightEffect.of(highlightLineRef.current),
-      });
+      isSyncingExternalRef.current = true;
+      try {
+        view.dispatch({
+          changes: { from: 0, to: currentDoc.length, insert: value },
+          effects: setGuidedHighlightEffect.of(highlightLineRef.current),
+        });
+      } finally {
+        isSyncingExternalRef.current = false;
+      }
     }
   }, [value]);
 

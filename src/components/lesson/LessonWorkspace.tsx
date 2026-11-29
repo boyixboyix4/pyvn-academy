@@ -617,8 +617,16 @@ export function LessonWorkspace({
     }
   };
 
-  const updateFileContent = (fileName: string, content: string) => {
-    if (!typedThisLessonRef.current) {
+  const updateFileContent = (
+    fileName: string,
+    content: string,
+    options?: { isUserTyping?: boolean },
+  ) => {
+    if (
+      options?.isUserTyping === true &&
+      activeTier === 'challenge' &&
+      !typedThisLessonRef.current
+    ) {
       typedThisLessonRef.current = true;
       setFirstTypeNonce((prev) => prev + 1);
     }
@@ -895,10 +903,10 @@ export function LessonWorkspace({
   };
 
   const handleTryExampleCode = (exampleCode: string) => {
-    updateFileContent('main.py', exampleCode);
+    updateFileContent('main.py', exampleCode, { isUserTyping: false });
     setActiveFile('main.py');
-    setActiveTier('challenge');
-    onSuggestLayoutForTier('challenge');
+    setResetToast('Đã nạp ví dụ vào trình soạn thảo.');
+    window.setTimeout(() => setResetToast(null), 2600);
   };
 
   const handleSelectTier = (tier: LeftTierTab) => {
@@ -926,6 +934,7 @@ export function LessonWorkspace({
             lessonId={lesson.id}
             estimatedMinutes={lesson.estimatedMinutes}
             isLessonPassed={progress.codingPassed}
+            canLockNavigation={activeTier === 'challenge'}
             codingPassedSignal={codingPassedNonce}
             firstTypeSignal={firstTypeNonce}
             toggleSignal={exerciseTimerToggleNonce}
@@ -1350,7 +1359,9 @@ export function LessonWorkspace({
         <div className="overflow-hidden" style={{ height: `${editorHeightPx}px` }}>
           <CodeEditor
             value={activeFileContent}
-            onChange={(val) => updateFileContent(activeFile, val)}
+            onChange={(val) =>
+              updateFileContent(activeFile, val, { isUserTyping: true })
+            }
             onRunShortcut={handleRun}
             onGradeShortcut={handleGrade}
             theme={theme}

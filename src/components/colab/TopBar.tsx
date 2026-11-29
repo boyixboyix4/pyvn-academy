@@ -66,12 +66,29 @@ export function TopBar({
     getSwPrecacheState(),
   );
   const [statusPopoverOpen, setStatusPopoverOpen] = useState(false);
+  const [statusHovered, setStatusHovered] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine !== false : true,
+  );
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const isMac = useMemo(() => isMacPlatform(), []);
 
   useEffect(() => {
     return subscribeSwPrecache(setCacheState);
   }, []);
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  const showStatusPopover = statusPopoverOpen || statusHovered;
 
   useEffect(() => {
     if (!statusPopoverOpen) return;
@@ -167,10 +184,12 @@ export function TopBar({
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <span className="hidden sm:inline">
+            <span className="hidden 2xl:inline">
               {navigationLocked && view === 'lesson' ? '🔒 ' : ''}Tổng quan tiến độ
             </span>
-            <span className="sm:hidden">Tiến độ</span>
+            <span className="2xl:hidden">
+              {navigationLocked && view === 'lesson' ? '🔒 ' : ''}Tiến độ
+            </span>
           </button>
           <button
             type="button"
@@ -214,44 +233,23 @@ export function TopBar({
             <span className="hidden sm:inline">Playground</span>
             <span className="sm:hidden">Lab</span>
           </button>
-          <button
-            type="button"
-            data-testid="nav-guide-btn"
-            aria-disabled={navigationLocked && view !== 'guide'}
-            title={
-              navigationLocked
-                ? `Đang khóa chuyển bài (còn ${navigationLockLabel})`
-                : 'Trung tâm Hướng dẫn & Phím tắt'
-            }
-            onClick={() => onSelectView('guide')}
-            className={`whitespace-nowrap rounded-md px-1.5 py-1 font-medium transition sm:px-2.5 ${
-              view === 'guide'
-                ? 'bg-[var(--accent-colab-soft)] text-[var(--accent-colab)]'
-                : navigationLocked
-                  ? 'cursor-not-allowed text-[var(--text-muted)] opacity-60'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <span className="hidden sm:inline">Hướng dẫn</span>
-            <span className="sm:hidden">H.dẫn</span>
-          </button>
         </nav>
       </div>
 
-      {/* Center: Lesson Breadcrumb + Prev/Next */}
+      {/* Center: Spacious Lesson Breadcrumb + Prev/Next */}
       {view === 'lesson' && activeLessonMeta && (
         <div className="hidden min-w-0 flex-1 items-center justify-center gap-1.5 md:flex">
           <button
             type="button"
             data-testid="topbar-breadcrumb-btn"
             onClick={onOpenOutline}
-            title="Mở mục lục 76 bài học"
-            className="flex min-w-0 max-w-md items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs transition hover:border-[var(--border-strong)]"
+            title={`${activeLessonMeta.titleVi} — Mở mục lục 76 bài học`}
+            className="flex min-w-0 flex-1 max-w-2xl items-center gap-1.5 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs transition hover:border-[var(--border-strong)] xl:max-w-3xl"
           >
             <span className="shrink-0 font-mono font-semibold text-[var(--accent-colab)]">
               {shortModuleCode}
             </span>
-            <span className="text-[var(--text-muted)]">/</span>
+            <span className="shrink-0 text-[var(--text-muted)]">/</span>
             <span className="truncate font-medium text-[var(--text-primary)]">
               {activeLessonMeta.titleVi}
             </span>
@@ -327,7 +325,7 @@ export function TopBar({
               strokeLinecap="round"
             />
           </svg>
-          <span className="hidden xl:inline">Tìm nhanh</span>
+          <span className="hidden 2xl:inline">Tìm nhanh</span>
           <kbd className="hidden rounded border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1 py-0.2 font-mono text-[10px] text-[var(--text-muted)] sm:inline">
             {paletteShortcut}
           </kbd>
@@ -430,100 +428,113 @@ export function TopBar({
               strokeLinejoin="round"
             />
           </svg>
-          <span className="hidden md:inline">{backupBadgeText}</span>
+          <span className="hidden 2xl:inline">{backupBadgeText}</span>
         </button>
 
-        {/* Colab RAM/Disk-style combined COOP/COEP + Pyodide Cache indicator */}
-        <div ref={popoverRef} className="relative">
+        {/* Minimal Colab-style Runtime Dot Indicator (hover/click reveals COOP/COEP + Pyodide cache + Offline details) */}
+        <div
+          ref={popoverRef}
+          className="relative"
+          onMouseEnter={() => setStatusHovered(true)}
+          onMouseLeave={() => setStatusHovered(false)}
+        >
           <button
             type="button"
             data-testid="colab-status-pill"
+            aria-label={`Trạng thái Runtime Python 3.14 (${isCrossOriginIsolated ? 'COOP/COEP: Đã bật' : 'COOP/COEP: Dự phòng'})`}
+            aria-expanded={showStatusPopover}
             onClick={() => setStatusPopoverOpen((prev) => !prev)}
-            title="Trạng thái môi trường Pyodide 3.14 & COOP/COEP"
-            className="flex items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-1 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)]"
+            className="flex h-7 items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 text-[11px] font-medium text-[var(--text-secondary)] transition hover:border-[var(--border-strong)]"
           >
             <span
-              className={`h-2 w-2 rounded-full ${
-                isCrossOriginIsolated
-                  ? 'bg-[var(--accent-success)]'
-                  : 'bg-[var(--accent-amber)]'
+              className={`h-2.5 w-2.5 rounded-full ${
+                !isOnline
+                  ? 'bg-[var(--accent-amber)]'
+                  : isCrossOriginIsolated
+                    ? 'bg-[var(--accent-success)]'
+                    : 'bg-[var(--accent-amber)]'
               }`}
             />
-            <span
-              data-testid="isolation-badge"
-              className="font-mono text-[11px] text-[var(--text-primary)]"
-            >
-              <span className="hidden xl:inline">
-                {isCrossOriginIsolated
-                  ? 'COOP/COEP: Đã bật'
-                  : 'COOP/COEP: Dự phòng'}
+            {!isOnline && (
+              <span className="font-mono text-[10px] text-[var(--accent-amber)]">
+                Offline
               </span>
-              <span className="hidden min-[440px]:inline xl:hidden">
-                Py 3.14
-              </span>
-            </span>
-            {cacheState.phase === 'caching' && (
+            )}
+            {isOnline && cacheState.phase === 'caching' && (
               <span className="font-mono text-[10px] text-[var(--accent-primary)]">
                 {cachePercent}%
               </span>
             )}
-            {cacheState.phase === 'ready' && (
-              <span className="hidden text-[10px] text-[var(--accent-success)] sm:inline">
-                • Đệm 100%
-              </span>
-            )}
           </button>
 
-          {statusPopoverOpen && (
-            <div
-              role="dialog"
-              aria-label="Chi tiết trạng thái Runtime Python 3.14"
-              className="absolute right-0 top-9 z-50 w-72 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3 text-xs shadow-xl"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-semibold text-[var(--text-primary)]">
-                  Runtime Pyodide 3.14 (WASM)
-                </span>
-                <span
-                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                    isCrossOriginIsolated
-                      ? 'bg-[var(--accent-success-soft)] text-[var(--accent-success)]'
-                      : 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
-                  }`}
-                >
-                  {isCrossOriginIsolated ? 'COOP/COEP ON' : 'FALLBACK'}
-                </span>
-              </div>
-
-              <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
-                {isCrossOriginIsolated
-                  ? 'Cross-Origin Isolation đang bật: input() tiếng Việt tương tác thời gian thực và dừng vòng lặp tức thì qua SharedArrayBuffer.'
-                  : 'Chưa bật Cross-Origin Isolation: đang sử dụng hộp nhập stdin chuẩn bị sẵn.'}
-              </p>
-
-              <div className="mt-2.5 border-t border-[var(--border-subtle)] pt-2">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-[var(--text-secondary)]">
-                    Lưu đệm ngoại tuyến (Service Worker)
+          {showStatusPopover && (
+            <div className="absolute right-0 top-7 z-50 pt-2">
+              <div
+                data-testid="colab-status-popover"
+                role="dialog"
+                aria-label="Chi tiết trạng thái Runtime Python 3.14"
+                className="w-72 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-3 text-xs shadow-xl"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    Runtime Pyodide 3.14 (WASM)
                   </span>
-                  <span className="font-mono font-semibold text-[var(--text-primary)]">
-                    {cacheState.phase === 'ready'
-                      ? '100%'
-                      : cacheState.phase === 'caching'
-                        ? `${cachePercent}%`
-                        : cacheState.phase === 'error'
-                          ? 'Bỏ qua'
-                          : 'Đang kiểm tra'}
+                  <span
+                    data-testid="isolation-badge"
+                    className={`shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
+                      isCrossOriginIsolated
+                        ? 'bg-[var(--accent-success-soft)] text-[var(--accent-success)]'
+                        : 'bg-[var(--accent-amber-soft)] text-[var(--accent-amber)]'
+                    }`}
+                  >
+                    {isCrossOriginIsolated ? 'COOP/COEP: Đã bật' : 'COOP/COEP: Dự phòng'}
                   </span>
                 </div>
-                {cacheState.phase === 'caching' && (
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-inset)]">
-                    <div
-                      className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-300"
-                      style={{ width: `${cachePercent}%` }}
-                    />
+
+                <p className="mt-1.5 text-[11px] leading-relaxed text-[var(--text-secondary)]">
+                  {isCrossOriginIsolated
+                    ? 'Cross-Origin Isolation đang bật: input() tiếng Việt tương tác thời gian thực và dừng vòng lặp tức thì qua SharedArrayBuffer.'
+                    : 'Chưa bật Cross-Origin Isolation: đang sử dụng hộp nhập stdin chuẩn bị sẵn.'}
+                </p>
+
+                <div className="mt-2.5 space-y-1.5 border-t border-[var(--border-subtle)] pt-2">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-[var(--text-secondary)]">
+                      Lưu đệm ngoại tuyến (Service Worker)
+                    </span>
+                    <span className="font-mono font-semibold text-[var(--text-primary)]">
+                      {cacheState.phase === 'ready'
+                        ? 'Đệm 100%'
+                        : cacheState.phase === 'caching'
+                          ? `${cachePercent}%`
+                          : cacheState.phase === 'error'
+                            ? 'Bỏ qua'
+                            : 'Đang kiểm tra'}
+                    </span>
                   </div>
-                )}
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-[var(--text-secondary)]">
+                      Trạng thái mạng
+                    </span>
+                    <span
+                      className={`font-mono font-semibold ${
+                        isOnline
+                          ? 'text-[var(--accent-success)]'
+                          : 'text-[var(--accent-amber)]'
+                      }`}
+                    >
+                      {isOnline ? 'Trực tuyến' : 'Ngoại tuyến (PWA)'}
+                    </span>
+                  </div>
+                  {cacheState.phase === 'caching' && (
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-inset)]">
+                      <div
+                        className="h-full rounded-full bg-[var(--accent-primary)] transition-all duration-300"
+                        style={{ width: `${cachePercent}%` }}
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )}

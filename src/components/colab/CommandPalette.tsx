@@ -250,6 +250,16 @@ export function CommandPalette({
           onClose();
         },
       },
+      {
+        id: 'cmd-guide',
+        group: 'Lệnh nhanh',
+        label: 'Mở Trung tâm Hướng dẫn đầy đủ',
+        subtitle: 'Xem giải phẫu Colab, 7 phím tắt cốt lõi và Click-to-Run',
+        run: () => {
+          onSelectView('guide');
+          onClose();
+        },
+      },
     ];
 
     const lessonItems: PaletteItem[] = ALL_LESSON_METAS.map((lesson) => ({
