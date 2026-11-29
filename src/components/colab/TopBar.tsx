@@ -144,7 +144,7 @@ export function TopBar({
           >
             Py
           </span>
-          <span className="hidden text-sm font-semibold tracking-tight text-[var(--text-primary)] lg:inline">
+          <span className="hidden text-sm font-semibold tracking-tight text-[var(--text-primary)] 2xl:inline">
             PyVN Academy
           </span>
         </div>

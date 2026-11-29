@@ -61,7 +61,7 @@ export function FocusSessionTimer({
           <span>{timer.isRunning ? '⏸' : '⏱'}</span>
           <span data-testid="focus-timer-clock">{formatMMSS(timer.secondsLeft)}</span>
           {!compact && (
-            <span className="hidden text-[10px] font-normal text-[var(--text-muted)] xl:inline">
+            <span className="hidden text-[10px] font-normal text-[var(--text-muted)] 2xl:inline">
               {timer.phase === 'focus' ? 'Học' : 'Nghỉ'}
             </span>
           )}
